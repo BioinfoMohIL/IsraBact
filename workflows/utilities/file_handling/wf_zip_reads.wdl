@@ -1,6 +1,6 @@
 version 1.0
 
-import "task_zip_reads.wdl" as zip_task
+import "../../../tasks/utilities/file_handling/task_zip_reads.wdl" as zip_task
 
 workflow wf_zip_reads {
   input {
