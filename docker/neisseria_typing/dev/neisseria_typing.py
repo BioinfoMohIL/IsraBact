@@ -19,6 +19,9 @@ from datetime import date
 
 import pandas as pd
 
+__version__ = '1.6'   # bump it whenever this script changes: the WDL reads it with --version
+VERSION_STRING = f'NeisseriaTyping v{__version__}'
+
 # --------------------------------------------------------------------------- #
 # Constants
 # --------------------------------------------------------------------------- #
@@ -281,14 +284,13 @@ def nada_is_novel(has_best_match, identity):
 
 
 def build_profile(data, loci):
-    """'2,3,4,3,8,4,6' ; a missing locus is '?' (or 'api_error') ; everything missing -> '?' / 'api_error'."""
-    values = []
+    """'abcZ:2,adk:3,aroE:4,...' : every locus is named, a missing one is 'locus:?' (or 'locus:api_error')."""
+    pairs = []
     for locus in loci:
         value = data.get(locus)
-        values.append(API_ERROR if value == API_ERROR else EMPTY_VALUE if is_missing(value) else str(value))
-    if all(value in (EMPTY_VALUE, API_ERROR) for value in values):
-        return API_ERROR if API_ERROR in values else EMPTY_VALUE
-    return ','.join(values)
+        value = API_ERROR if value == API_ERROR else EMPTY_VALUE if is_missing(value) else str(value)
+        pairs.append(f'{locus}:{value}')
+    return ','.join(pairs)
 
 
 # --------------------------------------------------------------------------- #
@@ -448,6 +450,7 @@ def type_sample(assembly, sample, output_dir, output_filename, split):
 # --------------------------------------------------------------------------- #
 def parse_args():
     parser = argparse.ArgumentParser(description='Neisseria typing (MLST, BAST, finetyping) via PubMLST')
+    parser.add_argument('--version', action='version', version=VERSION_STRING)
     parser.add_argument('--input', required=True, help='Assembly FASTA file')
     parser.add_argument('--output', dest='output_dir', required=True, help='Destination directory')
     parser.add_argument('--output_csv_file', dest='output_file', required=True, help='Typing report CSV filename')
@@ -521,6 +524,7 @@ def main():
 
     os.makedirs(args.output_dir, exist_ok=True)
     setup_logging(os.path.join(args.output_dir, log_file))
+    log.info(VERSION_STRING)
     log.info('PubMLST API key: ' + ('provided' if API_KEY else 'NOT provided (sequence queries will be refused)'))
 
     errors = {}

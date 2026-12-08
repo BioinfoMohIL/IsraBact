@@ -150,4 +150,10 @@ workflows:
     subclass: WDL
     primaryDescriptorPath: /workflows/utilities/file_handling/check_path_exist.wdl
 
+  - name: Zip_Reads_MOH
+    subclass: WDL
+    primaryDescriptorPath: /workflows/utilities/file_handling/wf_zip_reads.wdl
+
+
+
 
