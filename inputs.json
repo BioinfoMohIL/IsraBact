@@ -1,8 +1,7 @@
 {
- 
-  "wf_sftp_download_sample.samplename":"BP12078",
-  "wf_sftp_download_sample.run_name":"HPN4GV",
-  "wf_sftp_download_sample.sftp_host":"s-ffa1a61ffc4349c48.server.transfer.us-west-2.amazonaws.com",
-  "wf_sftp_download_sample.sftp_user":"assaf.rokney@moh.gov.il",
-  "wf_sftp_download_sample.sftp_password":"iprr-5z9c-9aty"
+  "wf_sftp_fetcher_sample.samplename":"BP12078",
+  "wf_sftp_fetcher_sample.run_name":"HPN4GV",
+  "wf_sftp_fetcher_sample.sftp_host":"s-ffa1a61ffc4349c48.server.transfer.us-west-2.amazonaws.com",
+  "wf_sftp_fetcher_sample.sftp_user":"assaf.rokney@moh.gov.il",
+  "wf_sftp_fetcher_sample.sftp_password":"iprr-5z9c-9aty"
 }

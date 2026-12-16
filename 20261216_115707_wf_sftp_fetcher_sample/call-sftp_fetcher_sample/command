@@ -1,0 +1,153 @@
+
+set -euo pipefail
+
+S='BP12078'
+BEFORE='_'
+AFTER='_'
+R1_TAG='_R1'
+R2_TAG='_R2'
+EXTRA=''
+
+# Everything that matters is written both to stderr and to this log file
+LOG=sftp_fetcher_sample.log
+ALT=sftp_fetcher_sample_alt.txt
+: > "$LOG"
+: > "$ALT"
+log() { echo "$*" | tee -a "$LOG" >&2; }
+
+# Empty folders so the glob outputs never point to a missing directory
+mkdir -p r1 r2
+
+# Random delay so that many parallel samples do not connect at the same second
+sleep $(( RANDOM % (30 + 1) ))
+
+# Install lftp only if it is not already available in the Docker image
+if ! command -v lftp > /dev/null 2>&1; then
+  apt-get update -qq >> "$LOG" 2>&1
+  apt-get install -y -qq lftp >> "$LOG" 2>&1
+fi
+
+# Helper: run one lftp command string on the server (with retries and timeout)
+run_lftp() {
+  lftp -u "assaf.rokney@moh.gov.il,iprr-5z9c-9aty" "sftp://s-ffa1a61ffc4349c48.server.transfer.us-west-2.amazonaws.com:22" -e "
+    set sftp:auto-confirm yes;
+    set net:max-retries 5;
+    set net:reconnect-interval-base 10;
+    set net:timeout 30;
+    $1;
+    bye"
+}
+
+# Helper: bytes to MB with 2 decimals
+to_mb() { awk -v b="$1" 'BEGIN { printf "%.2f", b / 1048576 }'; }
+
+# 1) Build the run's fastq folder and list every file in it
+#    (directories end with '/', so they are dropped)
+BASE_DIR='/'
+BASE_DIR="${BASE_DIR%/}"   # strip trailing slash ("/" becomes "")
+SEARCH_DIR="${BASE_DIR}/HPN4GV/HPN4GV_fastq"
+log "Sample: ${S} | searching in: ${SEARCH_DIR} | extra substring: '${EXTRA}'"
+
+if ! run_lftp "find '${SEARCH_DIR}'" > remote_listing.txt 2>> "$LOG"; then
+  log "ERROR: could not list '${SEARCH_DIR}' (wrong run_name or remote_dir?)"
+  exit 1
+fi
+grep -v '/$' remote_listing.txt > remote_files.txt || true
+
+# 2) Keep files containing <before><sample><after>, the read tag and the
+#    optional extra substring (plain text match).
+#    The 'before' delimiter is also prepended to the filename, so a name that
+#    starts directly with the sample name still matches.
+find_matches() {
+  local tag="$1" path base
+  while IFS= read -r path; do
+    base="${path##*/}"
+    if [[ "${BEFORE}${base}" == *"${BEFORE}${S}${AFTER}"* && "$base" == *"$tag"* ]]; then
+      if [[ -z "$EXTRA" || "$base" == *"$EXTRA"* ]]; then
+        echo "$path"
+      fi
+    fi
+  done < remote_files.txt
+}
+mapfile -t R1_MATCHES < <(find_matches "$R1_TAG")
+mapfile -t R2_MATCHES < <(find_matches "$R2_TAG")
+N1=${#R1_MATCHES[@]}
+N2=${#R2_MATCHES[@]}
+
+# 3) Nothing found for one of the reads: real error, the task fails
+if [ "$N1" -eq 0 ] || [ "$N2" -eq 0 ]; then
+  log "ERROR: no match for '${BEFORE}${S}${AFTER}' in '${SEARCH_DIR}' (found ${N1} R1 and ${N2} R2, extra substring '${EXTRA}')"
+  exit 1
+fi
+
+# 4) Get the size (bytes) of every candidate in one lftp call
+declare -A SIZE
+CMD=""
+for p in "${R1_MATCHES[@]}" "${R2_MATCHES[@]}"; do
+  CMD+="du -b '${p}'; "
+done
+CMD="${CMD%; }"
+if run_lftp "$CMD" > sizes.txt 2>> "$LOG"; then
+  while read -r sz p; do
+    if [[ "$sz" =~ ^[0-9]+$ ]]; then
+      SIZE["$p"]="$sz"
+    fi
+  done < sizes.txt
+else
+  log "WARNING: could not get file sizes, sizes are treated as 0"
+fi
+
+# 5) Choose: largest R1, then the R2 with the same name (R1 tag replaced by R2 tag)
+BEST1=""
+BEST_SIZE=-1
+for p in "${R1_MATCHES[@]}"; do
+  s="${SIZE[$p]:-0}"
+  if [ "$s" -gt "$BEST_SIZE" ]; then
+    BEST1="$p"
+    BEST_SIZE="$s"
+  fi
+done
+
+B1="${BEST1##*/}"
+PARTNER="${BEST1%/*}/${B1/"$R1_TAG"/"$R2_TAG"}"
+BEST2=""
+for p in "${R2_MATCHES[@]}"; do
+  if [ "$p" = "$PARTNER" ]; then
+    BEST2="$p"
+  fi
+done
+if [ -z "$BEST2" ]; then
+  log "WARNING: no R2 with the same name as the chosen R1, taking the largest R2 instead"
+  BEST_SIZE2=-1
+  for p in "${R2_MATCHES[@]}"; do
+    s="${SIZE[$p]:-0}"
+    if [ "$s" -gt "$BEST_SIZE2" ]; then
+      BEST2="$p"
+      BEST_SIZE2="$s"
+    fi
+  done
+fi
+
+# 6) Write the list of all candidates (also useful when there is only one)
+{
+  for p in "${R1_MATCHES[@]}"; do
+    mark=""; [ "$p" = "$BEST1" ] && mark=" [SELECTED]"
+    echo "R1 | ${p} | $(to_mb "${SIZE[$p]:-0}") MB${mark}"
+  done
+  for p in "${R2_MATCHES[@]}"; do
+    mark=""; [ "$p" = "$BEST2" ] && mark=" [SELECTED]"
+    echo "R2 | ${p} | $(to_mb "${SIZE[$p]:-0}") MB${mark}"
+  done
+} > "$ALT"
+
+if [ "$N1" -gt 1 ] || [ "$N2" -gt 1 ]; then
+  log "WARNING: several candidates for '${BEFORE}${S}${AFTER}' (${N1} R1, ${N2} R2). Largest R1 kept. Use another_substring to choose another one. Candidates:"
+  cat "$ALT" | tee -a "$LOG" >&2
+fi
+
+# 7) Download the two chosen files
+log "Downloading R1: ${BEST1}"
+log "Downloading R2: ${BEST2}"
+run_lftp "get -O r1 '${BEST1}'; get -O r2 '${BEST2}'" >> "$LOG" 2>&1
+log "Download OK"
+  
