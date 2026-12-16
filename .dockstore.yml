@@ -154,9 +154,9 @@ workflows:
     subclass: WDL
     primaryDescriptorPath: /workflows/utilities/file_handling/wf_zip_reads.wdl
 
-  - name: SFTP_Download_Sample_MOH
+  - name: SFTP_Fetcher_Sample_MOH
     subclass: WDL
-    primaryDescriptorPath: /workflows/utilities/data_import/wf_sftp_download_sample.wdl
+    primaryDescriptorPath: /workflows/utilities/data_import/wf_sftp_fetcher_sample.wdl
 
 
 

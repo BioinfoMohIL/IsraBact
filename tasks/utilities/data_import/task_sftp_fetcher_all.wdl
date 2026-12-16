@@ -16,7 +16,7 @@ version 1.0
 ##    If two files share the same name, only the first one is kept (a warning is printed).
 ##  - The task fails on purpose if no file is downloaded (empty server or filter with no match).
 
-task sftp_download_all
+task sftp_fetcher_all
  {
   meta {
     description: "Downloads files from an SFTP server with lftp and flattens them into one directory"

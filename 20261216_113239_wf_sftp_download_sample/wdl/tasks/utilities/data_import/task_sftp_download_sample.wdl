@@ -6,7 +6,7 @@ task sftp_download_sample {
   }
 
   parameter_meta {
-    sample_name: "Sample name that must appear in the filename (e.g. BP1234)"
+    samplename: "Sample name that must appear in the filename (e.g. BP1234)"
     run_name: "Run name; files are searched in <remote_dir>/<run_name>/<run_name>_fastq"
     sftp_host: "SFTP server hostname, without the 'sftp://' prefix"
     sftp_port: "SFTP port (default 22)"
@@ -23,7 +23,7 @@ task sftp_download_sample {
   }
 
   input {
-    String sample_name
+    String samplename
     String run_name
     String sftp_host
     String sftp_user
@@ -45,7 +45,7 @@ task sftp_download_sample {
   command <<<
     set -euo pipefail
 
-    S='~{sample_name}'
+    S='~{samplename}'
     BEFORE='~{before_delim}'
     AFTER='~{after_delim}'
     R1_TAG='~{r1_tag}'

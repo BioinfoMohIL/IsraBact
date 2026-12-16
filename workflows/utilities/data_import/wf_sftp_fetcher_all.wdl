@@ -1,7 +1,7 @@
 version 1.0
 
 
-workflow wf_sftp_download_all {
+workflow wf_sftp_fetcher_all {
   meta {
     description: "Generic SFTP download: fetches files from any SFTP server into the Terra workspace"
   }
