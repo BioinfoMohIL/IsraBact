@@ -1,1 +1,0 @@
-pushd /home/user1/Desktop/programs/wdl/IsraBact && miniwdl run workflows/utilities/data_import/wf_sftp_download_sample.wdl --input inputs.json; popd

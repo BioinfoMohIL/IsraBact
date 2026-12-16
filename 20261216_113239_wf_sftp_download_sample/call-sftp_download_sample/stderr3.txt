@@ -1,5 +1,0 @@
-debconf: delaying package configuration, since apt-utils is not installed
-Searching in: /HPN4GV/HPN4GV_fastq
-ERROR: expected exactly 1 R1 and 1 R2 for '_BP12078_' in '/HPN4GV/HPN4GV_fastq', found 2 R1 and 2 R2
-R1 candidates: /HPN4GV/HPN4GV_fastq/HPN4GV_25_rerun_BP12078_374_S136_L007_R1_001.fastq.gz /HPN4GV/HPN4GV_fastq/HPN4GV_25_rerun_BP12078_374_S136_L008_R1_001.fastq.gz
-R2 candidates: /HPN4GV/HPN4GV_fastq/HPN4GV_25_rerun_BP12078_374_S136_L007_R2_001.fastq.gz /HPN4GV/HPN4GV_fastq/HPN4GV_25_rerun_BP12078_374_S136_L008_R2_001.fastq.gz
