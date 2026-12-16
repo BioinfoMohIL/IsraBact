@@ -17,6 +17,8 @@ version 1.0
 ##    the same name. All candidates (with their size in MB) are listed in
 ##    sftp_fetcher_sample_alt, and a warning is written in the log.
 ##  - to get another candidate, rerun with another_substring (e.g. "L008").
+##  - the run must be complete: <remote_dir>/<run_name>/<run_name>.done must exist
+##    (set require_done_marker = false to skip this check, e.g. for old runs).
 ##  - no match at all, or the folder cannot be listed: the task fails.
 ##
 ## Notes:
@@ -41,6 +43,7 @@ workflow wf_sftp_fetcher_sample {
     String r1_tag = "_R1"
     String r2_tag = "_R2"
     String another_substring = ""
+    Boolean require_done_marker = true
     String docker = "ubuntu:22.04"
   }
 
@@ -58,6 +61,7 @@ workflow wf_sftp_fetcher_sample {
       r1_tag = r1_tag,
       r2_tag = r2_tag,
       another_substring = another_substring,
+      require_done_marker = require_done_marker,
       docker = docker
   }
 
