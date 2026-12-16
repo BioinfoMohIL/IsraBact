@@ -2,7 +2,7 @@ version 1.0
 
 task sftp_fetcher_sample {
   meta {
-    description: "Downloads the R1 and R2 files of one sample from <remote_dir>/<run_name>/<run_name>_fastq on an SFTP server. If several candidate files match (e.g. 2 lanes), the largest R1 is kept (with its matching R2) and all candidates are listed in an alt output. another_substring can be used to force a specific candidate (e.g. L008)."
+    description: "Downloads the R1 and R2 files of one sample from <remote_dir>/<run_name>/<run_name>_fastq on an SFTP server. If several candidate files match (e.g. 2 lanes), the largest R1 and the largest R2 are kept only if they form a pair; otherwise nothing is downloaded and the reason is written in the logs and alt files. another_substring can be used to force a specific candidate (e.g. L008)."
   }
 
   parameter_meta {
@@ -162,64 +162,80 @@ task sftp_fetcher_sample {
       log "WARNING: could not get file sizes, sizes are treated as 0"
     fi
 
-    # 5) Choose: largest R1, then the R2 with the same name (R1 tag replaced by R2 tag)
-    BEST1=""
-    BEST_SIZE=-1
-    for p in "${R1_MATCHES[@]}"; do
-      s="${SIZE[$p]:-0}"
-      if [ "$s" -gt "$BEST_SIZE" ]; then
-        BEST1="$p"
-        BEST_SIZE="$s"
-      fi
-    done
-
-    B1="${BEST1##*/}"
-    PARTNER="${BEST1%/*}/${B1/"$R1_TAG"/"$R2_TAG"}"
-    BEST2=""
-    for p in "${R2_MATCHES[@]}"; do
-      if [ "$p" = "$PARTNER" ]; then
-        BEST2="$p"
-      fi
-    done
-    if [ -z "$BEST2" ]; then
-      log "WARNING: no R2 with the same name as the chosen R1, taking the largest R2 instead"
-      BEST_SIZE2=-1
-      for p in "${R2_MATCHES[@]}"; do
+    # 5) Choose WITHOUT ever mixing files: the largest R1 and the largest R2 must be
+    #    a pair (same name once the R1 tag is replaced by the R2 tag).
+    #    Otherwise (size tie, or R1 and R2 disagree) nothing is taken, and the reason
+    #    is written in the log and in the alt file.
+    largest() {   # prints "<path>|<number of files sharing the largest size>"
+      local best="" bs=-1 cnt=0 p s
+      for p in "$@"; do
         s="${SIZE[$p]:-0}"
-        if [ "$s" -gt "$BEST_SIZE2" ]; then
-          BEST2="$p"
-          BEST_SIZE2="$s"
+        if [ "$s" -gt "$bs" ]; then
+          best="$p"; bs="$s"; cnt=1
+        elif [ "$s" -eq "$bs" ]; then
+          cnt=$((cnt + 1))
         fi
       done
+      echo "${best}|${cnt}"
+    }
+    RES1="$(largest "${R1_MATCHES[@]}")"; BEST1="${RES1%|*}"; TIES1="${RES1##*|}"
+    RES2="$(largest "${R2_MATCHES[@]}")"; BEST2="${RES2%|*}"; TIES2="${RES2##*|}"
+
+    REASON=""
+    if [ "$TIES1" -gt 1 ]; then
+      REASON="${TIES1} R1 files share the same largest size (or sizes are unavailable), cannot choose between them"
+    elif [ "$TIES2" -gt 1 ]; then
+      REASON="${TIES2} R2 files share the same largest size (or sizes are unavailable), cannot choose between them"
+    else
+      B1="${BEST1##*/}"
+      PARTNER="${BEST1%/*}/${B1/"$R1_TAG"/"$R2_TAG"}"
+      if [ "$PARTNER" != "$BEST2" ]; then
+        REASON="the largest R1 (${BEST1##*/}) and the largest R2 (${BEST2##*/}) are not from the same pair, taking them would mix files"
+      fi
     fi
 
-    # 6) Write the list of all candidates (also useful when there is only one)
+    SEL1=""; SEL2=""
+    if [ -z "$REASON" ]; then
+      SEL1="$BEST1"; SEL2="$BEST2"
+    fi
+
+    # 6) Write the alt file: decision + all candidates (also when there is only one)
     {
+      if [ -n "$REASON" ]; then
+        echo "NOTHING DOWNLOADED: ${REASON}."
+        echo "Use another_substring (e.g. a lane such as L007 or L008) to choose one."
+      fi
       for p in "${R1_MATCHES[@]}"; do
-        mark=""; [ "$p" = "$BEST1" ] && mark=" [SELECTED]"
+        mark=""; [ "$p" = "$SEL1" ] && mark=" [SELECTED]"
         echo "R1 | ${p} | $(to_mb "${SIZE[$p]:-0}") MB${mark}"
       done
       for p in "${R2_MATCHES[@]}"; do
-        mark=""; [ "$p" = "$BEST2" ] && mark=" [SELECTED]"
+        mark=""; [ "$p" = "$SEL2" ] && mark=" [SELECTED]"
         echo "R2 | ${p} | $(to_mb "${SIZE[$p]:-0}") MB${mark}"
       done
     } > "$ALT"
 
+    if [ -n "$REASON" ]; then
+      log "WARNING: NOTHING DOWNLOADED for '${BEFORE}${S}${AFTER}': ${REASON}. Candidates:"
+      cat "$ALT" | tee -a "$LOG" >&2
+      exit 0
+    fi
+
     if [ "$N1" -gt 1 ] || [ "$N2" -gt 1 ]; then
-      log "WARNING: several candidates for '${BEFORE}${S}${AFTER}' (${N1} R1, ${N2} R2). Largest R1 kept. Use another_substring to choose another one. Candidates:"
+      log "WARNING: several candidates for '${BEFORE}${S}${AFTER}' (${N1} R1, ${N2} R2). The largest R1 and R2 form a pair, so this pair is kept. Candidates:"
       cat "$ALT" | tee -a "$LOG" >&2
     fi
 
     # 7) Download the two chosen files
-    log "Downloading R1: ${BEST1}"
-    log "Downloading R2: ${BEST2}"
-    run_lftp "get -O r1 '${BEST1}'; get -O r2 '${BEST2}'" >> "$LOG" 2>&1
+    log "Downloading R1: ${SEL1}"
+    log "Downloading R2: ${SEL2}"
+    run_lftp "get -O r1 '${SEL1}'; get -O r2 '${SEL2}'" >> "$LOG" 2>&1
     log "Download OK"
   >>>
 
   output {
-    File   r1 = glob("r1/*")[0]
-    File   r2 = glob("r2/*")[0]
+    Array[File] r1_files = glob("r1/*")
+    Array[File] r2_files = glob("r2/*")
     File   logs = "sftp_fetcher_sample_logs.txt"
     File   alt = "sftp_fetcher_sample_alt.txt"
   }

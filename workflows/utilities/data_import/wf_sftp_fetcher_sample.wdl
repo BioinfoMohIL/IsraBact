@@ -13,9 +13,12 @@ version 1.0
 ##
 ## Behaviour:
 ##  - 1 candidate per read: downloaded.
-##  - several candidates (e.g. 2 lanes): the largest R1 is kept, with the R2 of
-##    the same name. All candidates (with their size in MB) are listed in
-##    sftp_fetcher_sample_alt, and a warning is written in the log.
+##  - several candidates (e.g. 2 lanes): the largest R1 and the largest R2 are kept
+##    only if they are a pair (same lane). Files are never mixed: if the largest R1
+##    and the largest R2 come from different pairs, or sizes tie, NOTHING is
+##    downloaded (no failure, read1 / read2 / sizes stay empty) and the reason is
+##    written in sftp_fetcher_sample_logs and sftp_fetcher_sample_alt, which also
+##    list all candidates with their size in MB.
 ##  - to get another candidate, rerun with another_substring (e.g. "L008").
 ##  - the run must be complete: <remote_dir>/<run_name>/<run_name>.done must exist
 ##    (set require_done_marker = false to skip this check, e.g. for old runs).
@@ -65,18 +68,25 @@ workflow wf_sftp_fetcher_sample {
       docker = docker
   }
 
-  call task_get_file_size.get_file_size {
-    input:
-      samplename = samplename,
-      read1 = sftp_fetcher_sample.r1,
-      read2 = sftp_fetcher_sample.r2
+  Boolean found = length(sftp_fetcher_sample.r1_files) == 1 && length(sftp_fetcher_sample.r2_files) == 1
+
+  if (found) {
+    File r1_selected = sftp_fetcher_sample.r1_files[0]
+    File r2_selected = sftp_fetcher_sample.r2_files[0]
+
+    call task_get_file_size.get_file_size {
+      input:
+        samplename = samplename,
+        read1 = r1_selected,
+        read2 = r2_selected
+    }
   }
 
   output {
-    File   read1 = sftp_fetcher_sample.r1
-    File   read2 = sftp_fetcher_sample.r2
-    Float  read1_file_size_mb = get_file_size.fwd_file_size
-    Float  read2_file_size_mb = get_file_size.rev_file_size
+    File?  read1 = r1_selected
+    File?  read2 = r2_selected
+    Float? read1_file_size_mb = get_file_size.fwd_file_size
+    Float? read2_file_size_mb = get_file_size.rev_file_size
     File   sftp_fetcher_sample_logs = sftp_fetcher_sample.logs
     File   sftp_fetcher_sample_alt = sftp_fetcher_sample.alt
   }
