@@ -73,7 +73,7 @@ workflow wf_sftp_fetcher_sample {
     File   read2 = sftp_fetcher_sample.r2
     Float  read1_file_size_mb = get_file_size.fwd_file_size
     Float  read2_file_size_mb = get_file_size.rev_file_size
-    String sftp_fetcher_sample_logs = sftp_fetcher_sample.logs
-    String sftp_fetcher_sample_alt = sftp_fetcher_sample.alt
+    File   sftp_fetcher_sample_logs = sftp_fetcher_sample.logs
+    File   sftp_fetcher_sample_alt = sftp_fetcher_sample.alt
   }
 }

@@ -1,8 +1,0 @@
-Sample: BP12078 | searching in: /HPN4GV/HPN4GV_fastq | extra substring: ''
-WARNING: several candidates for '_BP12078_' (2 R1, 2 R2). Largest R1 kept. Use another_substring to choose another one. Candidates:
-R1 | /HPN4GV/HPN4GV_fastq/HPN4GV_25_rerun_BP12078_374_S136_L007_R1_001.fastq.gz | 217.43 MB
-R1 | /HPN4GV/HPN4GV_fastq/HPN4GV_25_rerun_BP12078_374_S136_L008_R1_001.fastq.gz | 219.61 MB [SELECTED]
-R2 | /HPN4GV/HPN4GV_fastq/HPN4GV_25_rerun_BP12078_374_S136_L007_R2_001.fastq.gz | 223.63 MB
-R2 | /HPN4GV/HPN4GV_fastq/HPN4GV_25_rerun_BP12078_374_S136_L008_R2_001.fastq.gz | 223.82 MB [SELECTED]
-Downloading R1: /HPN4GV/HPN4GV_fastq/HPN4GV_25_rerun_BP12078_374_S136_L008_R1_001.fastq.gz
-Downloading R2: /HPN4GV/HPN4GV_fastq/HPN4GV_25_rerun_BP12078_374_S136_L008_R2_001.fastq.gz

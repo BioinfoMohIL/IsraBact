@@ -5,24 +5,6 @@ task sftp_fetcher_sample {
     description: "Downloads the R1 and R2 files of one sample from <remote_dir>/<run_name>/<run_name>_fastq on an SFTP server. If several candidate files match (e.g. 2 lanes), the largest R1 is kept (with its matching R2) and all candidates are listed in an alt output. another_substring can be used to force a specific candidate (e.g. L008)."
   }
 
-  parameter_meta {
-    samplename: "Sample name that must appear in the filename (e.g. BP1234)"
-    run_name: "Run name; files are searched in <remote_dir>/<run_name>/<run_name>_fastq"
-    sftp_host: "SFTP server hostname, without the 'sftp://' prefix"
-    sftp_port: "SFTP port (default 22)"
-    sftp_user: "SFTP username (can be an email address, but must not contain a comma)"
-    sftp_password: "SFTP password"
-    remote_dir: "Base remote directory containing the run folders (default '/')"
-    before_delim: "Delimiter required before the sample name (default '_'); a filename starting with the sample name is also accepted"
-    after_delim: "Delimiter required after the sample name (default '_')"
-    r1_tag: "Text that must appear in the filename of the R1 file"
-    r2_tag: "Text that must appear in the filename of the R2 file"
-    another_substring: "Optional extra text that must also appear in the filename (e.g. L008 to pick another lane than the one chosen by default); empty = no extra filter"
-    max_start_delay_seconds: "Random delay before connecting, to avoid hitting the server with all samples at once"
-    docker: "Docker image; if lftp is already installed in it, the install step is skipped"
-    disk_size_gb: "Local disk size in GB; must be larger than R1 + R2"
-  }
-
   input {
     String samplename
     String run_name
@@ -54,7 +36,7 @@ task sftp_fetcher_sample {
     EXTRA='~{another_substring}'
 
     # Everything that matters is written both to stderr and to this log file
-    LOG=sftp_fetcher_sample.log
+    LOG=sftp_fetcher_sample_logs.txt
     ALT=sftp_fetcher_sample_alt.txt
     : > "$LOG"
     : > "$ALT"
@@ -200,8 +182,8 @@ task sftp_fetcher_sample {
   output {
     File   r1 = glob("r1/*")[0]
     File   r2 = glob("r2/*")[0]
-    String logs = read_string("sftp_fetcher_sample.log")
-    String alt = read_string("sftp_fetcher_sample_alt.txt")
+    File   logs = "sftp_fetcher_sample_logs.txt"
+    File   alt = "sftp_fetcher_sample_alt.txt"
   }
 
   runtime {
