@@ -24,8 +24,8 @@ version 1.0
 ##    with access to the workspace. Use a temporary or revocable password.
 ##  - Do not use double quotes, $, backticks or backslashes in the password.
 
-import '../../../tasks/utilities/data_import/task_sftp_fetcher_sample.wdl' as sftp_fetcher
-import '../../../tasks/utilities/file_handling/task_get_file_size.wdl' as task_get_file_size
+import "../../../tasks/utilities/data_import/task_sftp_fetcher_sample.wdl" as sftp_fetcher
+import "../../../tasks/utilities/file_handling/task_get_file_size.wdl" as task_get_file_size
 
 workflow wf_sftp_fetcher_sample {
   input {
