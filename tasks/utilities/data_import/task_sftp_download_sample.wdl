@@ -26,9 +26,9 @@ task sftp_download_sample {
     String sample_name
     String run_name
     String sftp_host
-    Int    sftp_port = 22
     String sftp_user
     String sftp_password
+    Int    sftp_port = 22
     String remote_dir = "/"
     String before_delim = "_"
     String after_delim = "_"
@@ -40,6 +40,7 @@ task sftp_download_sample {
     Int    memory_gb = 2
     Int    cpu = 1
   }
+
 
   command <<<
     set -euo pipefail
@@ -109,6 +110,7 @@ task sftp_download_sample {
     mkdir -p r1 r2
     run_lftp "get -O r1 '${R1_MATCHES[0]}'; get -O r2 '${R2_MATCHES[0]}'"
   >>>
+
 
   output {
     File r1 = glob("r1/*")[0]
