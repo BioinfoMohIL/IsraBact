@@ -3,7 +3,7 @@ version 1.0
 import "../../../tasks/utilities/file_handling/task_get_file_size.wdl" as task_get_file_size
 
 
-workflow concatenate_illumina_lanes {
+workflow wf_get_files_size {
   input {
     String samplename
     File read1
