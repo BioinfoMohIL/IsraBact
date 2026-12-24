@@ -1,6 +1,7 @@
 version 1.0
 
-task sftp_fetcher_sample {
+
+task sftp_fetcher_sample_plasmidsaurus {
   meta {
     description: "Downloads the R1 and R2 files of one sample from <remote_dir>/<run_name>/<run_name>_fastq on an SFTP server. If several candidate files match (e.g. 2 lanes), the largest R1 and the largest R2 are kept only if they form a pair; otherwise nothing is downloaded and the reason is written in the logs and alt files. another_substring can be used to force a specific candidate (e.g. L008)."
   }

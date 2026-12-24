@@ -1,4 +1,6 @@
 {
-  "wf_sftp_fetcher_sample.samplename":"BP12078",
-  "wf_sftp_fetcher_sample.run_name":"HPN4GV"
+  "wf_neisseria_typing_reads.read1":"data/KV5RWM_3_rerun_NM300_152_R1.fastq.gz",
+  "wf_neisseria_typing_reads.read2":"data/KV5RWM_3_rerun_NM300_152_R2.fastq.gz",
+  "wf_neisseria_typing_reads.samplename":"NM300",
+  "wf_neisseria_typing_reads.pubmlst_api_key":"5QYwRph5OOOdeUsbtz7xfmC1RvT5hyWNf84Gjgve3Lw0SLGeFzHPDXzUIimPaT2j"
 }

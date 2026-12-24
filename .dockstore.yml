@@ -158,5 +158,6 @@ workflows:
     subclass: WDL
     primaryDescriptorPath: /workflows/utilities/data_import/wf_sftp_fetcher_sample.wdl
 
-
-
+  - name: Basespace_Data_Builder_MOH
+    subclass: WDL
+    primaryDescriptorPath: /workflows/utilities/data_import/wf_data_table_builder_bs.wdl
