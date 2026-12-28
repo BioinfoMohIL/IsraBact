@@ -1,0 +1,78 @@
+version 1.0
+
+import "wf_allele_clustering.wdl" as allele_clustering_wf
+import "wf_reportree.wdl" as reportree_wf
+import "../../tasks/task_versioning.wdl" as versioning
+
+workflow clustering_and_report {
+  meta {
+    description: "PulseNet 2.0 allele clustering (distance matrix + tree) from TheiaProk allele calling JSONs, followed by ReporTree to define, name and report genetic clusters. Run it on the complete set of samples each time."
+  }
+  input {
+    # TheiaProk allele calling results,
+    Array[File] allele_jsons  # One per sample (e.g. this.tmps.allele_calling_core_json)
+    String set_name           # Used as prefix of the output files
+    String thresholds         # ReporTree thresholds (allele differences, inclusive): "5,10,20" or with ranges "2-10,20"
+    
+    # Allele clustering (PulseNet 2.0 trees)
+    String tree_building_algorithm = "single_linkage"     
+    String distance_algorithm = "absolute_allele_differences"
+    
+    # ReporTree
+    String hc_method = "single"
+    File? previous_partitions
+    Boolean nomenclature_code = true
+    File? metadata_tsv
+    Array[String]? samplenames
+    Array[String]? collection_dates
+    String? columns_summary_report
+  }
+
+  call allele_clustering_wf.allele_clustering as allele_clustering_workflow {
+    input:
+      allele_jsons = allele_jsons,
+      tree_building_algorithm = tree_building_algorithm,
+      distance_algorithm = distance_algorithm,
+      tree_name = set_name
+  }
+  call reportree_wf.reportree as reportree_workflow {
+    input:
+      distance_matrix = allele_clustering_workflow.allele_clustering_distance_matrix,
+      set_name = set_name,
+      thresholds = thresholds,
+      hc_method = hc_method,
+      previous_partitions = previous_partitions,
+      nomenclature_code = nomenclature_code,
+      metadata_tsv = metadata_tsv,
+      samplenames = samplenames,
+      collection_dates = collection_dates,
+      columns_summary_report = columns_summary_report
+  }
+  call versioning.version_capture {
+    input:
+  }
+  output {
+    String clustering_and_report_wf_version = version_capture.phb_version
+    String clustering_and_report_wf_analysis_date = version_capture.date
+    
+    # allele clustering
+    File concatenated_allele_jsons = allele_clustering_workflow.concatenated_allele_jsons
+    File allele_clustering_distance_matrix = allele_clustering_workflow.allele_clustering_distance_matrix
+    File allele_clustering_tree = allele_clustering_workflow.allele_clustering_tree
+    
+    # reportree
+    String reportree_version = reportree_workflow.reportree_version
+    String reportree_docker = reportree_workflow.reportree_docker
+    Int reportree_sample_count = reportree_workflow.reportree_sample_count
+    File reportree_partitions = reportree_workflow.reportree_partitions
+    File reportree_metadata_w_partitions = reportree_workflow.reportree_metadata_w_partitions
+    File reportree_cluster_composition = reportree_workflow.reportree_cluster_composition
+    File? reportree_partitions_summary = reportree_workflow.reportree_partitions_summary
+    File? reportree_nomenclature_changes = reportree_workflow.reportree_nomenclature_changes
+    File? reportree_nomenclature_code_summary = reportree_workflow.reportree_nomenclature_code_summary
+    File? reportree_dendrogram = reportree_workflow.reportree_dendrogram
+    File reportree_log = reportree_workflow.reportree_log
+    File reportree_input_distance_matrix = reportree_workflow.reportree_input_distance_matrix
+    File reportree_input_metadata = reportree_workflow.reportree_input_metadata
+  }
+}

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sending Form to Terra TSV: Quick-start guide</title>
+<style>
+:root{
+  --bg:#f4f7f6; --card:#ffffff; --ink:#17302b; --muted:#5b7068; --line:#dde7e3;
+  --accent:#0f766e; --accent-soft:#d9f0ec; --ok:#2e7d32; --warn:#b26a00; --err:#c62828;
+  --code:#eef3f1; --shadow:0 1px 2px rgba(16,48,43,.06),0 6px 20px rgba(16,48,43,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0f1a18; --card:#162522; --ink:#e6f1ee; --muted:#9db3ac; --line:#26403b;
+    --accent:#2dd4bf; --accent-soft:#12403b; --ok:#6fcf7a; --warn:#f0b24a; --err:#ff8a80;
+    --code:#1d312d; --shadow:none;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);line-height:1.6;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:0 20px 56px}
+header{padding:48px 0 28px}
+.tag{display:inline-block;background:var(--accent-soft);color:var(--accent);font-weight:600;
+  font-size:.8rem;letter-spacing:.04em;text-transform:uppercase;padding:4px 12px;border-radius:99px}
+h1{font-size:clamp(1.8rem,5vw,2.5rem);line-height:1.15;margin:14px 0 10px;letter-spacing:-.02em}
+.lead{color:var(--muted);font-size:1.1rem;margin:0;max-width:60ch}
+h2{font-size:1.4rem;margin:44px 0 14px;letter-spacing:-.01em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;box-shadow:var(--shadow)}
+.card p:first-child{margin-top:0}.card p:last-child{margin-bottom:0}
+code,.kbd{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.88em;background:var(--code);
+  padding:2px 7px;border-radius:6px;word-break:break-word}
+ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+ol.steps>li{counter-increment:s;position:relative;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:18px 20px 18px 68px;margin-bottom:12px;box-shadow:var(--shadow)}
+ol.steps>li::before{content:counter(s);position:absolute;left:18px;top:16px;width:36px;height:36px;
+  border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:grid;place-items:center}
+@media (prefers-color-scheme:dark){ol.steps>li::before{color:#06201c}}
+ol.steps h3{margin:0 0 4px;font-size:1.05rem}
+ol.steps p{margin:4px 0;color:var(--muted)}
+/* window mock-up */
+.mock{margin-top:14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg);font-size:.88rem}
+.mock .bar{background:var(--code);padding:7px 12px;font-size:.78rem;color:var(--muted);border-bottom:1px solid var(--line)}
+.mock .row{display:grid;grid-template-columns:104px 150px 1fr;gap:10px;align-items:center;padding:6px 14px}
+.mock .row:first-of-type{padding-top:12px}.mock .row:last-child{padding-bottom:12px}
+.mock .field{background:var(--card);border:1px solid var(--line);border-radius:5px;padding:2px 8px;min-height:24px}
+.h-ok{color:var(--ok)}.h-muted{color:var(--muted)}.h-warn{color:var(--warn)}.h-err{color:var(--err)}
+@media (max-width:560px){.mock .row{grid-template-columns:90px 1fr}.mock .row span:last-child{grid-column:1/-1}}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px;font-size:.92rem}
+.legend span::before{content:"●";margin-right:6px}
+table{width:100%;border-collapse:collapse;font-size:.93rem}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
+tr:last-child td{border-bottom:0}
+.scroll{overflow-x:auto}
+.note{border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;padding:12px 16px;margin:14px 0 0}
+footer{margin-top:44px;color:var(--muted);font-size:.88rem;text-align:center}
+@media print{body{background:#fff}.card,ol.steps>li{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <span class="tag">Quick-start guide</span>
+  <h1>Sending Form &rarr; Terra TSV</h1>
+  <p class="lead">Turn the sample-sending Excel form into a table ready to import in Terra, in about a minute. No coding needed.</p>
+</header>
+
+<div class="card">
+  <p><strong>What the tool does.</strong> It reads the Excel form sent to the sequencing facility (sample codes, species, run information) and creates a <code>.tsv</code> file with one row per sample. You then upload that file to your Terra workspace.</p>
+</div>
+
+<h2>How to run it</h2>
+<ol class="steps">
+  <li>
+    <h3>Double-click the <span class="kbd">.bat</span> file</h3>
+    <p>The first time, a black window may appear for a few seconds while the package installs. Then the tool opens. Next times, it opens straight away.</p>
+  </li>
+  <li>
+    <h3>Click “Browse…” and choose the Excel form</h3>
+    <p>The tool reads the file and shows how many samples it found, plus a preview table of what will be written.</p>
+  </li>
+  <li>
+    <h3>Check the information</h3>
+    <p>The values read from the Excel file are filled in for you. Correct or complete them if needed:</p>
+    <div class="mock" aria-hidden="true">
+      <div class="bar">Sending form to Terra TSV</div>
+      <div class="row"><span>Run name:</span><span class="field">4PK4Z2</span><span class="h-ok">Run name was empty: using Order</span></div>
+      <div class="row"><span>Run date:</span><span class="field"></span><span class="h-warn">empty in the Excel file: fill it in if you know it</span></div>
+      <div class="row"><span>Sent date:</span><span class="field">2026-10-25</span><span class="h-ok">read from the Excel file</span></div>
+      <div class="row"><span>Facility:</span><span class="field">Plasmidsaurus</span><span class="h-ok">read from the Excel file</span></div>
+      <div class="row"><span>Platform:</span><span class="field">NovaSeq ▾</span><span class="h-ok">default value: change it if needed</span></div>
+      <div class="row"><span>DB name:</span><span class="field">tmp</span><span class="h-muted">ID column will be named entity:tmp_id</span></div>
+    </div>
+    <div class="legend">
+      <span class="h-ok">Green: all good</span>
+      <span class="h-warn">Orange: empty, check it</span>
+      <span class="h-err">Red: needs fixing</span>
+    </div>
+  </li>
+  <li>
+    <h3>Click “Create TSV…” and save</h3>
+    <p>Choose where to save the file. If a field is still empty, the tool asks you to confirm first. A “Done” message tells you the file is ready, and <em>Open folder</em> takes you to it.</p>
+  </li>
+  <li>
+    <h3>Import it in Terra</h3>
+    <p>In your Terra workspace: <strong>Data</strong> &rarr; <strong>Import Data</strong> &rarr; <strong>Upload TSV</strong>, then select the file you just created.</p>
+  </li>
+</ol>
+
+<h2>The fields explained</h2>
+<div class="card scroll">
+  <table>
+    <thead><tr><th>Field</th><th>Where it comes from</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Run name</strong></td><td>Excel “Run name”</td><td>If empty, the “Order” value is used (e.g. <code>4PK4Z2</code>).</td></tr>
+      <tr><td><strong>Run date</strong></td><td>Excel “Run date”</td><td>Often empty in the form: fill it in if you know it.</td></tr>
+      <tr><td><strong>Sent date</strong></td><td>Excel “Sent date”</td><td>Saved as <code>wgs_sending_date</code>.</td></tr>
+      <tr><td><strong>Facility</strong></td><td>Excel “Facility”</td><td>For example Plasmidsaurus.</td></tr>
+      <tr><td><strong>Platform</strong></td><td>You choose</td><td><code>NovaSeq</code> by default. Pick <code>NextSeq2000</code> or <code>MiSeq</code>, or type your own value.</td></tr>
+      <tr><td><strong>DB name</strong></td><td>You choose</td><td><code>tmp</code> by default. Change it to name your table differently: the first column of the TSV becomes <code>entity:&lt;db_name&gt;_id</code> (for example <code>entity:tmp_id</code>).</td></tr>
+    </tbody>
+  </table>
+  <div class="note"><strong>Dates</strong> are always saved as <code>yyyy-mm-dd</code>. You can type <code>25.10.26</code> or <code>25/10/2026</code> and the tool converts it (day first).</div>
+</div>
+
+<h2>What’s in the TSV</h2>
+<div class="card scroll">
+  <p>One row per sample. Unused empty rows of the plate in the Excel file are ignored.</p>
+  <table>
+    <thead><tr><th>Column</th><th>Content</th></tr></thead>
+    <tbody>
+      <tr><td><code>entity:&lt;db_name&gt;_id</code></td><td>Sample code (“Samples codes” in the Excel file)</td></tr>
+      <tr><td><code>species</code></td><td>Species, copied exactly as written in the form</td></tr>
+      <tr><td><code>run_date</code>, <code>wgs_sending_date</code></td><td>Dates in <code>yyyy-mm-dd</code></td></tr>
+      <tr><td><code>facility</code>, <code>platform</code>, <code>run_name</code></td><td>The values shown in the window</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<footer>Still stuck? Send a screenshot of the window or error message to the person who shared this tool with you.</footer>
+</div>
+</body>
+</html>

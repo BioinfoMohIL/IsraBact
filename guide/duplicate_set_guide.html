@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terra Set Duplicator</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f5f9;--card:#fff;--text:#1c2733;--mute:#66758a;--line:#dbe2ec;--acc:#0f766e;--chip:#eef6f5}
+@media(prefers-color-scheme:dark){:root{--bg:#0f141b;--card:#171f29;--text:#e6edf5;--mute:#93a1b3;--line:#2a3542;--acc:#2dd4bf;--chip:#1d2a33}}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:32px 16px}
+h1{margin:0;font-size:28px}header p{margin:4px 0 24px;color:var(--mute)}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+h2{font-size:15px;margin:0 0 12px;color:var(--acc)}
+#drop{display:block;text-align:center;padding:28px;border:2px dashed var(--line);border-radius:10px;cursor:pointer}
+#drop:hover,#drop.over,#drop:focus-within{border-color:var(--acc);background:var(--chip)}
+#file{position:absolute;opacity:0;width:1px}
+#info{font-weight:600}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;max-height:320px;overflow:auto}
+#list div{background:var(--chip);border-radius:6px;padding:3px 8px;font:13px Consolas,monospace;overflow-wrap:anywhere}
+input,select,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--card)}
+.row{display:flex;gap:8px;flex-wrap:wrap}#name{flex:1;min-width:200px}
+button{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+.file{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:10px;padding:8px 8px 8px 12px;background:var(--chip);border-radius:8px}.file span{overflow-wrap:anywhere}
+#msg{white-space:pre-line;overflow-wrap:anywhere}.ok{color:var(--acc)}.err{color:#e5484d}
+[hidden]{display:none!important}
+</style>
+<main>
+<header><h1>Terra Set Duplicator</h1><p>Clone a set without reselecting your samples. Everything stays on your computer.</p></header>
+<section><h2>1 · Load the Terra export</h2>
+<label id="drop"><input type="file" id="file" accept=".zip"><b>Drop the .zip here</b> or click to browse<br><span id="fname"></span></label></section>
+<section id="card2" hidden><h2>2 · Check the samples</h2><select id="sets" hidden></select><p id="info"></p><div id="list" hidden></div></section>
+<section><h2>3 · Create the new set</h2><div class="row"><input id="name" placeholder="New set name"><button id="go" disabled>Generate TSV files</button></div>
+<div id="out"></div><p id="msg" role="status"></p></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let header = [], rows = [], sets = [], samples = [];
+
+async function readMembership(file) {
+  const buf = await file.arrayBuffer(), v = new DataView(buf), td = new TextDecoder();
+  let e = buf.byteLength - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw Error('Invalid zip file');
+  let p = v.getUint32(e + 16, true);
+  for (let i = 0; i < v.getUint16(e + 10, true); i++) {
+    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true);
+    const n = v.getUint16(p + 28, true), off = v.getUint32(p + 42, true);
+    const name = td.decode(new Uint8Array(buf, p + 46, n));
+    if (name.endsWith('_membership.tsv')) {
+      const start = off + 30 + v.getUint16(off + 26, true) + v.getUint16(off + 28, true);
+      let data = new Blob([new Uint8Array(buf, start, size)]);
+      if (method === 8) data = data.stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new Response(data).text();
+    }
+    p += 46 + n + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  throw Error('No *_membership.tsv file in the zip');
+}
+
+function show() {
+  samples = rows.filter(r => r[0] === $('sets').value).map(r => r[1]);
+  $('info').textContent = `${$('sets').value} · ${samples.length} samples`;
+  $('list').replaceChildren(...samples.map(s => Object.assign(document.createElement('div'), {textContent: s})));
+  $('list').hidden = false;
+  $('card2').hidden = false;
+}
+
+async function load(file) {
+  if (!file) return;
+  $('card2').hidden = true; $('fname').textContent = file.name;
+  $('go').disabled = true; say(''); $('list').hidden = true; $('info').textContent = '';
+  try {
+    const lines = (await readMembership(file)).split(/\r?\n/).filter(l => l.trim());
+    header = lines[0].split('\t');
+    if (!header[0].startsWith('membership:') || lines.length < 2) throw Error('Invalid or empty membership file');
+    rows = lines.slice(1).map(l => l.split('\t'));
+    sets = [...new Set(rows.map(r => r[0]))];
+    $('sets').replaceChildren(...sets.map(s => new Option(s)));
+    $('sets').hidden = sets.length < 2;
+    show(); $('go').disabled = false;
+  } catch (err) { say(err.message, false); }
+}
+$('file').onchange = () => load($('file').files[0]);
+$('sets').onchange = show;
+
+
+function say(text, ok) { $('msg').textContent = text; $('msg').className = ok ? 'ok' : 'err'; }
+
+const drop = $('drop');
+['dragover', 'dragleave', 'drop'].forEach(t => drop.addEventListener(t, ev => {
+  ev.preventDefault();
+  drop.classList.toggle('over', t === 'dragover');
+  if (t === 'drop') load(ev.dataTransfer.files[0]);
+}));
+
+function download(filename, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text]));
+  a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function stamp() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+$('go').onclick = async () => {
+  const name = $('name').value.trim();
+  if (!/^[A-Za-z0-9_.-]+$/.test(name)) return say('Invalid name: use letters, digits, _ - . only', false);
+  if (sets.includes(name)) return say('This set name already exists', false);
+  const base = `${name}_${stamp()}`;
+  const files = [
+    [`${base}_entity.tsv`, `entity:${header[0].slice('membership:'.length)}\n${name}\n`],
+    [`${base}_membership.tsv`, header.join('\t') + '\n' + samples.map(s => `${name}\t${s}\n`).join('')]
+  ];
+  $('out').replaceChildren(...files.map(([filename, text], i) => {
+    const row = document.createElement('div'), label = document.createElement('span'), btn = document.createElement('button');
+    row.className = 'file';
+    label.textContent = `${i + 1}. ${filename}`;
+    btn.textContent = 'Download';
+    btn.onclick = () => saveAs(filename, text);
+    row.append(label, btn);
+    return row;
+  }));
+  say('Download both files, then import into Terra: entity first, then membership.', true);
+};
+
+// "Save as" window when the browser allows it, normal download otherwise
+async function saveAs(filename, text) {
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await showSaveFilePicker({suggestedName: filename});
+      const w = await handle.createWritable();
+      await w.write(text); await w.close();
+      return say(`Saved: ${handle.name}`, true);
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+    }
+  }
+  download(filename, text);
+  say(`${filename} sent to your Downloads folder`, true);
+}
+
+// Old buttons are no longer valid once the inputs change
+['file', 'sets', 'name'].forEach(id => $(id).addEventListener('input', () => $('out').replaceChildren()));
+drop.addEventListener('drop', () => $('out').replaceChildren());
+</script>
+</html>

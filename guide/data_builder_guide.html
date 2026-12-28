@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to run the BaseSpace data table builder</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f4f8f8;--card:#fff;--ink:#0b1f2a;--muted:#4b6b66;--teal:#0f766e;--line:#cfe5e1;--soft:#dcf5ef;--warn:#fff4d6}
+  @media (prefers-color-scheme:dark){:root{--bg:#0b1b22;--card:#10252e;--ink:#e6f2f0;--muted:#9bbab5;--teal:#4fd1c0;--line:#22434a;--soft:#14393a;--warn:#3a3117}}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",system-ui,sans-serif}
+  main{max-width:760px;margin:auto;padding:32px 20px 48px}
+  h1{font-size:2rem;line-height:1.2;margin:0 0 6px}
+  h2{font-size:1.15rem;margin:0 0 6px}
+  header p{color:var(--muted);margin:0}
+  /* one lane of reads running through the steps */
+  ol{list-style:none;counter-reset:s;padding:0;margin:32px 0}
+  ol>li{counter-increment:s;position:relative;padding:0 0 28px 56px}
+  ol>li::before{content:counter(s);position:absolute;left:0;top:-2px;width:34px;height:34px;border-radius:50%;background:var(--teal);color:var(--card);display:grid;place-items:center;font-weight:700}
+  ol>li:not(:last-child)::after{content:"";position:absolute;left:16px;top:38px;bottom:4px;border-left:3px dashed var(--line)}
+  p{margin:6px 0}
+  code{font:.88em Consolas,ui-monospace,monospace;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+  .scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;width:100%;font-size:.92rem}
+  th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  .note{background:var(--warn);border-radius:10px;padding:14px 18px}
+  .note ul{margin:4px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Build a Terra data table from BaseSpace</h1>
+    <p>Run <code>wf_data_table_builder_bs</code>. No SampleSheet and nothing to install.</p>
+  </header>
+
+  <ol>
+    <li>
+      <h2>Open the workflow in Terra</h2>
+      <p>Go to <b>Workflows</b>, choose <code>wf_data_table_builder_bs</code>, then select <b>Run workflow with inputs defined by file paths</b>.</p>
+    </li>
+    <li>
+      <h2>Fill in the inputs</h2>
+      <p>Put text values in quotes. Do not quote <code>workspace.</code> references.</p>
+      <div class="scroll"><table>
+        <tr><th>Input</th><th>What to enter</th></tr>
+        <tr><td><code>run_name</code></td><td>The run’s <b>Experiment Name</b> (or the project name), copied exactly from BaseSpace, e.g. <code>"N_029"</code></td></tr>
+        <tr><td><code>api_server</code></td><td><code>"https://api.basespace.illumina.com"</code></td></tr>
+        <tr><td><code>access_token</code></td><td><code>workspace.bs_access_token</code> (ask your admin if it is missing)</td></tr>
+        <tr><td><code>table_name</code></td><td>Optional, default <code>"tmp"</code></td></tr>
+        <tr><td><code>wgs_facility</code>, <code>platform</code></td><td>Optional, default <code>"MOH-JLM"</code> and <code>"NextSeq_2000"</code></td></tr>
+        <tr><td><code>wgs_sending_date</code>, <code>run_date</code></td><td>Optional <code>"yyyy-mm-dd"</code>. <b>Default is today</b>, so fill them in for an older run.</td></tr>
+        <tr><td><code>sample_prefix</code></td><td>Optional, keeps only samples starting with it</td></tr>
+        <tr><td><code>workspace_namespace</code>, <code>workspace_name</code></td><td>Fill both to import the table automatically. They are the two parts of the workspace URL.</td></tr>
+      </table></div>
+    </li>
+    <li>
+      <h2>Launch</h2>
+      <p>Just launch the workflow.</p>
+    </li>
+    <li>
+      <h2>Check the result</h2>
+      <p>Open the outputs. Compare <code>seq_data_sample_count</code> with what you sent and read <code>seq_data_warnings</code>. <code>seq_data_reads_report</code> lists the R1/R2 files and sizes.</p>
+      <p>If you left the workspace inputs empty, download <code>seq_data_table</code> and import it from <b>Data → Import data → Upload TSV</b>.</p>
+    </li>
+  </ol>
+
+  <div class="note">
+    <h2>If something looks wrong</h2>
+    <ul>
+      <li><b>No run or project found:</b> check spelling and capital letters in the name.</li>
+      <li><b>A sample is missing:</b> it has no reads in BaseSpace, or your <code>sample_prefix</code> excluded it.</li>
+      <li><b>Species is empty:</b> the sample name has no known prefix. Fill it in the Terra table.</li>
+      <li><b>Fetching the reads next:</b> run <code>fetch_bs</code> with <code>group_by_lane = true</code>.</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>
