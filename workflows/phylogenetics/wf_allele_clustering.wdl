@@ -21,6 +21,7 @@ workflow allele_clustering {
       distance_algorithm = distance_algorithm,
       tree_name = tree_name
   }
+  
   output {
     File concatenated_allele_jsons = allele_clustering_task.concatenated_jsons
     File allele_clustering_distance_matrix = allele_clustering_task.distance_matrix
