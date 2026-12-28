@@ -36,7 +36,6 @@ workflow reportree {
     input:
   }
   output {
-    String reportree_wf_version = version_capture.phb_version
     String reportree_wf_analysis_date = version_capture.date
     String reportree_version = reportree_task.reportree_version
     String reportree_docker = reportree_task.reportree_docker

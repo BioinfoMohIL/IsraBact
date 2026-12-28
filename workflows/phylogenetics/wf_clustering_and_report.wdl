@@ -51,8 +51,9 @@ workflow clustering_and_report {
   call versioning.version_capture {
     input:
   }
+  
   output {
-    String clustering_and_report_wf_version = version_capture.version
+    String clustering_and_report_wf_version = "1.0.0"
     String clustering_and_report_wf_analysis_date = version_capture.date
     
     # allele clustering

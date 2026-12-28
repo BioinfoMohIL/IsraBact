@@ -1,7 +1,6 @@
 version 1.0
 
 import "../../tasks/phylogenetic_inference/task_allele_clustering.wdl" as allele_cluster
-import "../../tasks/task_versioning.wdl" as versioning
 
 workflow allele_clustering {
   meta {
@@ -13,9 +12,7 @@ workflow allele_clustering {
     String distance_algorithm
     String tree_name
   }
-  call versioning.version_capture {
-    input:
-  }
+ 
 
   call allele_cluster.allele_clustering as allele_clustering_task {
     input:
