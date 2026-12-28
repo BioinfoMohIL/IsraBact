@@ -52,13 +52,14 @@ workflow clustering_and_report {
     input:
   }
   output {
-    String clustering_and_report_wf_version = version_capture.phb_version
+    String clustering_and_report_wf_version = version_capture.version
     String clustering_and_report_wf_analysis_date = version_capture.date
     
     # allele clustering
     File concatenated_allele_jsons = allele_clustering_workflow.concatenated_allele_jsons
     File allele_clustering_distance_matrix = allele_clustering_workflow.allele_clustering_distance_matrix
     File allele_clustering_tree = allele_clustering_workflow.allele_clustering_tree
+    String allele_clustering_version = allele_clustering_workflow.version
     
     # reportree
     String reportree_version = reportree_workflow.reportree_version

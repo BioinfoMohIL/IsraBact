@@ -35,10 +35,13 @@ task allele_clustering {
       --distance ~{distance_algorithm} \
       --output ~{tree_name}
   >>>
+
   output {
+    String version = "1.0.0"
     File concatenated_jsons = "~{tree_name}_concatenated_profiles.ndjson"
     File distance_matrix = "~{tree_name}.matrix.csv"
     File tree = "~{tree_name}.nwk"
+
   }
   runtime {
     docker: docker
