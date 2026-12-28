@@ -15,7 +15,7 @@ workflow clustering_and_report {
     String thresholds         # ReporTree thresholds (allele differences, inclusive): "5,10,20" or with ranges "2-10,20"
     
     # Allele clustering (PulseNet 2.0 trees)
-    String tree_building_algorithm = "single_linkage"     
+    String tree_building_algorithm = "minimum_spanning"     
     String distance_algorithm = "absolute_allele_differences"
     
     # ReporTree

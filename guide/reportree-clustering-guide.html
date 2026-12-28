@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Guide : clustering et nommage des clusters sur Terra</title>
-<meta name="claude:search" content="Guide en français du workflow WDL clustering_and_report pour Terra : allele clustering PulseNet puis ReporTree. Explique les inputs, les seuils, la boucle de nomenclature, les sorties et les pièges. Style document technique de génomique, thème sombre ou clair.">
+<title>Guide: clustering and cluster naming on Terra</title>
+<meta name="claude:search" content="English guide to the clustering_and_report WDL workflow for Terra: PulseNet allele clustering followed by ReporTree. Explains inputs, thresholds, where the clusters are in the outputs, the naming loop and pitfalls. Genomics-style technical document, dark or light theme.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
@@ -25,8 +25,9 @@ code,.m{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-
 code{background:var(--soft);padding:1px 6px;border-radius:4px}
 nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin:20px 0 0;font-size:15px}
 nav a{color:var(--teal);text-decoration:none;border-bottom:1px solid var(--line)}
+a{color:var(--teal)}
 a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
-.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:28px 0 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);margin:28px 0 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
 .step{padding:16px 16px 18px;border-right:1px solid var(--line);position:relative}
 .step:last-child{border-right:0}
 .step b{display:block;font-size:15px;margin-bottom:4px}
@@ -50,6 +51,8 @@ input,select{width:100%;padding:9px 11px;font:inherit;font-family:"JetBrains Mon
 .out div{padding:6px 0;border-bottom:1px solid var(--line)}
 .out div:last-child{border-bottom:0}
 .err{color:var(--bad)}
+.key{border:2px solid var(--teal);border-radius:10px;padding:18px 20px;background:var(--surface);margin-top:12px}
+.key h2{margin-top:0}
 ol.s{padding-left:22px}ol.s li{margin:8px 0;max-width:76ch}
 .warn{background:var(--warnbg);border-left:4px solid var(--warn);padding:12px 16px;border-radius:0 8px 8px 0;margin:12px 0;max-width:80ch}
 .warn b{color:var(--warn)}
@@ -59,95 +62,135 @@ footer{margin-top:56px;color:var(--muted);font-size:14px;border-top:1px solid va
 </head>
 <body>
 <main>
-<h1>Nommer les clusters automatiquement sur Terra</h1>
-<p class="lead">Le workflow <code>clustering_and_report</code> prend les résultats d’allele calling de TheiaProk, calcule les distances entre échantillons, puis laisse ReporTree définir, nommer et rapporter les clusters.</p>
-<nav><a href="#flux">Le flux</a><a href="#inputs">Les inputs</a><a href="#seuils">Les seuils</a><a href="#terra">Branchement Terra</a><a href="#sorties">Les sorties</a><a href="#pieges">Les pièges</a></nav>
+<h1>Naming clusters automatically on Terra</h1>
+<p class="lead">The <code>clustering_and_report</code> workflow takes the TheiaProk allele calling results, computes the distances between samples, then lets ReporTree define, name and report the clusters.</p>
+<nav><a href="#flow">The flow</a><a href="#clusters">Where are my clusters?</a><a href="#inputs">Inputs</a><a href="#thresholds">Thresholds</a><a href="#mst">MST</a><a href="#terra">Terra setup</a><a href="#outputs">Outputs</a><a href="#questions">Open questions</a><a href="#pitfalls">Pitfalls</a></nav>
 
-<h2 id="flux">Le flux, en quatre étapes</h2>
+<h2 id="flow">The flow in four steps</h2>
 <div class="flow">
-<div class="step"><b>1. Allele calling</b><span>Déjà fait par TheiaProk, un fichier par échantillon.</span><span class="m">calls_core.json.gz</span></div>
-<div class="step"><b>2. Allele clustering</b><span>Compte les loci différents entre chaque paire d’échantillons.</span><span class="m">matrix.csv + arbre .nwk</span></div>
-<div class="step"><b>3. ReporTree</b><span>Regroupe les échantillons aux seuils choisis et donne un nom à chaque cluster.</span><span class="m">cluster_1, singleton_2…</span></div>
-<div class="step"><b>4. Rapport</b><span>Un tableau par échantillon, la composition des clusters, les changements.</span><span class="m">metadata_w_partitions.tsv</span></div>
+<div class="step"><b>1. Allele calling</b><span>Already done by TheiaProk, one file per sample.</span><span class="m">calls_core.json.gz</span></div>
+<div class="step"><b>2. Allele clustering</b><span>Counts the loci that differ between every pair of samples.</span><span class="m">matrix.csv + .nwk tree</span></div>
+<div class="step"><b>3. ReporTree</b><span>Groups samples at your thresholds and gives each cluster a name.</span><span class="m">cluster_1, singleton_2…</span></div>
+<div class="step"><b>4. Report</b><span>A per-sample table, the cluster composition, the changes since last run.</span><span class="m">metadata_w_partitions.tsv</span></div>
 </div>
-<div class="loop"><b>La boucle qui garde les noms stables :</b> la sortie <code>reportree_partitions</code> d’un run devient l’input <code>previous_partitions</code> du run suivant. Sans elle, les noms repartent de zéro.</div>
+<div class="loop"><b>The loop that keeps names stable:</b> the <code>reportree_partitions</code> output of one run becomes the <code>previous_partitions</code> input of the next run. Without it, names start over from zero.</div>
 
-<h2 id="inputs">Les inputs</h2>
-<p>Trois sont obligatoires. Tout le reste a une valeur par défaut ou peut rester vide.</p>
-<h3>À remplir à chaque run</h3>
+<div class="key" id="clusters">
+<h2>Where are my clusters?</h2>
+<p><b>Not in the <code>.nwk</code> files.</b> A <code>.nwk</code> is only a tree: it shows who is close to whom, but it has no cluster names and no cut at your thresholds. ReporTree does the cutting and writes the result in two tables:</p>
+<ul>
+<li><code>reportree_metadata_w_partitions</code>: <b>one row per sample</b>. Find your sample, read its cluster at each threshold, plus its hierarchical code.</li>
+<li><code>reportree_cluster_composition</code>: <b>one row per cluster</b>, with its size and the list of its samples.</li>
+</ul>
+<p>Illustrative example (synthetic data), thresholds <code>5,10,20</code>:</p>
 <div class="sw"><table>
-<tr><th>Input</th><th>Type</th><th>Rôle</th></tr>
-<tr><td><code>allele_jsons</code> <span class="req">obligatoire</span></td><td class="m">Array[File]</td><td>Un JSON d’allele calling par échantillon. Ils doivent être en <code>.json.gz</code>, comme ceux de ta table <code>tmp</code>.</td></tr>
-<tr><td><code>set_name</code> <span class="req">obligatoire</span></td><td class="m">String</td><td>Préfixe de tous les fichiers produits. Les espaces et caractères spéciaux sont remplacés par <code>_</code>.</td></tr>
-<tr><td><code>thresholds</code> <span class="req">obligatoire</span></td><td class="m">String</td><td>Seuils de clustering en nombre de loci différents, par exemple <code>5,10,20</code>. Voir la section suivante.</td></tr>
+<tr><th>sample</th><th>nomenclature_code_&lt;run date&gt;</th><th>single-5x1.0</th><th>single-10x1.0</th><th>single-20x1.0</th></tr>
+<tr><td>A1</td><td class="m">C1-C1-C1</td><td class="m">cluster_1</td><td class="m">cluster_1</td><td class="m">cluster_1</td></tr>
+<tr><td>B1</td><td class="m">C1-C2-C2</td><td class="m">cluster_2</td><td class="m">cluster_2</td><td class="m">cluster_1</td></tr>
+<tr><td>C1</td><td class="m">S1-S1-S1</td><td class="m">singleton_1</td><td class="m">singleton_1</td><td class="m">singleton_1</td></tr>
 </table></div>
-<h3>Optionnels, mais utiles</h3>
-<div class="sw"><table>
-<tr><th>Input</th><th>Défaut</th><th>Rôle</th></tr>
-<tr><td><code>previous_partitions</code></td><td class="opt">vide</td><td>Fichier <code>reportree_partitions</code> du run précédent. Garde les noms de clusters. Un fichier vide est ignoré.</td></tr>
-<tr><td><code>nomenclature_code</code></td><td class="m">true</td><td>Ajoute un code hiérarchique par échantillon, par exemple <code>C1-C2-C2</code>. Ignoré si les seuils contiennent des plages.</td></tr>
-<tr><td><code>collection_dates</code> + <code>samplenames</code></td><td class="opt">vides</td><td>Même ordre, même longueur. Ajoutent la première et la dernière date et la durée de chaque cluster.</td></tr>
-<tr><td><code>metadata_tsv</code></td><td class="opt">vide</td><td>Table de métadonnées complète (ton export Terra convient). Elle remplace <code>samplenames</code> et <code>collection_dates</code>.</td></tr>
-<tr><td><code>columns_summary_report</code></td><td class="opt">vide</td><td>Colonnes de métadonnées à résumer par cluster, par exemple <code>species</code>.</td></tr>
-</table></div>
-<h3>Réglages avancés</h3>
-<div class="sw"><table>
-<tr><th>Input</th><th>Défaut</th><th>Rôle</th></tr>
-<tr><td><code>hc_method</code></td><td class="m">single</td><td>Méthode de clustering hiérarchique. <code>single</code> relie deux échantillons dès qu’ils sont proches, ce qui suit la logique des codes d’allèles PulseNet.</td></tr>
-<tr><td><code>distance_algorithm</code></td><td class="m">absolute_allele_differences</td><td>Nombre de loci différents. Garde-le : avec <code>normalized_allele_differences</code> les distances sont des pourcentages et tes seuils ne signifieraient plus la même chose.</td></tr>
-<tr><td><code>tree_building_algorithm</code></td><td class="m">single_linkage</td><td>Sert uniquement à l’arbre <code>.nwk</code> de l’étape 2. Les clusters ReporTree viennent de la matrice.</td></tr>
-</table></div>
-<p>Les ressources de la task ReporTree sont fixées dans le WDL : 2 CPU, 8 Go de mémoire, 50 Go de disque.</p>
+<p>Here A1 and B1 are separate clusters at 5 and 10 allele differences, but merge into one cluster at 20. C1 stays alone at every threshold.</p>
+<p><b>To read them:</b> open the <code>.tsv</code> in Excel and filter the column of the threshold you report on (for example <code>single-5x1.0</code>). <b>To see them on a tree:</b> load <code>allele_clustering_tree</code> and the <code>metadata_w_partitions</code> table into a viewer such as <a href="https://microreact.org" rel="noopener">Microreact</a>, then colour the samples by the cluster column. Microreact matches tree leaves to a column called <code>id</code>, so rename the <code>sample</code> column to <code>id</code> first. I haven’t tested this with your files.</p>
+</div>
 
-<h2 id="seuils">Les seuils, pour de vrai</h2>
-<p>Un seuil de 5 veut dire : deux échantillons qui diffèrent d’au plus 5 loci sont dans le même cluster, et la chaîne continue de proche en proche. Essaie ta propre liste :</p>
+<h2 id="inputs">Inputs</h2>
+<p>Three are required. Everything else has a default or can stay empty.</p>
+<h3>Fill in at every run</h3>
+<div class="sw"><table>
+<tr><th>Input</th><th>Type</th><th>What it does</th></tr>
+<tr><td><code>allele_jsons</code> <span class="req">required</span></td><td class="m">Array[File]</td><td>One allele calling JSON per sample. They must be <code>.json.gz</code>, like the ones in your <code>tmp</code> table.</td></tr>
+<tr><td><code>set_name</code> <span class="req">required</span></td><td class="m">String</td><td>Prefix of all output files. Spaces and special characters are replaced by <code>_</code>.</td></tr>
+<tr><td><code>thresholds</code> <span class="req">required</span></td><td class="m">String</td><td>Clustering thresholds as a number of differing loci, for example <code>5,10,20</code>. See the next section.</td></tr>
+</table></div>
+<h3>Optional but useful</h3>
+<div class="sw"><table>
+<tr><th>Input</th><th>Default</th><th>What it does</th></tr>
+<tr><td><code>previous_partitions</code></td><td class="opt">empty</td><td>The <code>reportree_partitions</code> file of the previous run. Keeps cluster names stable. An empty file is ignored.</td></tr>
+<tr><td><code>nomenclature_code</code></td><td class="m">true</td><td>Adds a hierarchical code per sample, for example <code>C1-C2-C2</code>. Skipped if the thresholds contain ranges.</td></tr>
+<tr><td><code>collection_dates</code> + <code>samplenames</code></td><td class="opt">empty</td><td>Same order, same length. Add the first date, last date and duration of each cluster.</td></tr>
+<tr><td><code>metadata_tsv</code></td><td class="opt">empty</td><td>A full metadata table (your Terra export works). Replaces <code>samplenames</code> and <code>collection_dates</code>.</td></tr>
+<tr><td><code>columns_summary_report</code></td><td class="opt">empty</td><td>Metadata columns to summarize per cluster, for example <code>species</code>.</td></tr>
+</table></div>
+<h3>Advanced settings</h3>
+<div class="sw"><table>
+<tr><th>Input</th><th>Default</th><th>What it does</th></tr>
+<tr><td><code>hc_method</code></td><td class="m">single</td><td>Hierarchical clustering method. <code>single</code> links two samples as soon as they are close, which follows the PulseNet allele code logic.</td></tr>
+<tr><td><code>distance_algorithm</code></td><td class="m">absolute_allele_differences</td><td>Number of differing loci; a missing locus is not counted as a difference. Keep it: <code>normalized_allele_differences</code> gives a proportion of the compared loci, so your integer thresholds would mean something else.</td></tr>
+<tr><td><code>tree_building_algorithm</code></td><td class="m">minimum_spanning</td><td>Algorithm of the step 2 <code>.nwk</code> tree. <code>minimum_spanning</code> is PulseNet’s reproduction of the BioNumerics tree. The clusters come from the matrix, not from this tree.</td></tr>
+</table></div>
+<p>The ReporTree task resources are fixed in the WDL: 2 CPUs, 8 GB of memory, 50 GB of disk.</p>
+
+<h2 id="thresholds">Thresholds, explained</h2>
+<p>A threshold of 5 means: two samples that differ by at most 5 loci are in the same cluster, and the chain continues from neighbour to neighbour. Try your own list:</p>
 <div class="box">
 <div class="try"><div><label for="thr">thresholds</label><input id="thr" value="5,10,20" spellcheck="false"></div>
 <div><label for="mth">hc_method</label><select id="mth"><option>single</option><option>complete</option><option>average</option><option>weighted</option><option>centroid</option><option>median</option><option>ward</option></select></div></div>
 <div class="out" id="out"></div>
 </div>
-<p>Dans le code <code>C3-C2-C1</code>, chaque partie est le numéro du cluster à un seuil, du plus large au plus fin. Un <code>S</code> à la place du <code>C</code> signale un échantillon seul à ce seuil.</p>
+<p>In a code like <code>C3-C2-C1</code>, each part is the cluster number at one threshold, from the widest to the finest. An <code>S</code> instead of <code>C</code> means the sample is alone at that threshold.</p>
 
-<h2 id="terra">Branchement dans Terra</h2>
-<p>Configure le workflow sur le type <code>tmp_set</code>, avec la table <code>tmp</code> comme racine.</p>
+<h2 id="mst">How a cluster is defined (MST)</h2>
+<p>A minimum spanning tree (MST) links all samples with branches, without loops, so that the total branch length is the smallest possible. Each branch length is the number of loci that differ between the two samples it links.</p>
+<p>At a threshold X, remove every branch longer than X. Each group that stays connected is a cluster. Example with X = 5:</p>
+<div class="box"><code>A —3— B —4— C —12— D</code></div>
+<p>The branch of 12 is removed, so the clusters are {A, B, C} and {D}. A and C may differ by more than 5 loci, but they are linked through B. This is called chaining.</p>
+<p>This is the same as <b>single linkage</b>: two samples are in the same cluster if a chain of samples links them, with every step at most X loci. That is why the workflow uses <code>hc_method = single</code> for the clusters and <code>minimum_spanning</code> (PulseNet’s BioNumerics-like MST) for the tree. If BioNumerics instead required every pair inside a cluster to be within X loci, that would be <code>complete</code>.</p>
+
+<h2 id="terra">Terra setup</h2>
+<p>Configure the workflow on the <code>tmp_set</code> type, with the <code>tmp</code> table as root.</p>
 <div class="sw"><table>
-<tr><th>Input</th><th>Valeur à saisir dans Terra</th></tr>
+<tr><th>Input</th><th>Value to enter in Terra</th></tr>
 <tr><td><code>allele_jsons</code></td><td class="m">this.tmps.allele_calling_core_json</td></tr>
 <tr><td><code>set_name</code></td><td class="m">"campy_clusters"</td></tr>
 <tr><td><code>thresholds</code></td><td class="m">"5,10,20"</td></tr>
 <tr><td><code>samplenames</code></td><td class="m">this.tmps.tmp_id</td></tr>
 <tr><td><code>collection_dates</code></td><td class="m">this.tmps.collection_date</td></tr>
-<tr><td><code>previous_partitions</code></td><td class="m">workspace.reportree_partitions <span class="opt">(à partir du 2<sup>e</sup> run)</span></td></tr>
+<tr><td><code>previous_partitions</code></td><td class="m">workspace.reportree_partitions <span class="opt">(from the 2<sup>nd</sup> run)</span></td></tr>
 </table></div>
-<h3>Mettre la boucle en route</h3>
+<h3>Starting the loop</h3>
 <ol class="s">
-<li><b>Premier run :</b> laisse <code>previous_partitions</code> vide.</li>
-<li>Dans l’onglet des sorties, envoie <code>reportree_partitions</code> vers <code>workspace.reportree_partitions</code>. Les autres sorties peuvent aller dans <code>this.</code>, par exemple <code>this.reportree_metadata_w_partitions</code>.</li>
-<li><b>Runs suivants :</b> renseigne <code>previous_partitions</code> avec <code>workspace.reportree_partitions</code>. Chaque run met la sortie à jour, donc les noms se maintiennent d’eux-mêmes.</li>
+<li><b>First run:</b> leave <code>previous_partitions</code> empty.</li>
+<li>In the outputs tab, send <code>reportree_partitions</code> to <code>workspace.reportree_partitions</code>. The other outputs can go to <code>this.</code>, for example <code>this.reportree_metadata_w_partitions</code>.</li>
+<li><b>Next runs:</b> set <code>previous_partitions</code> to <code>workspace.reportree_partitions</code>. Each run updates the output, so names maintain themselves.</li>
 </ol>
 
-<h2 id="sorties">Les sorties</h2>
+<h3>One configuration per species</h3>
+<p>Each species has its own allele calling scheme, so run the workflow separately per species: one configuration with its own <code>set_name</code> and <code>thresholds</code>, on a set that holds all the samples of that species so far. If each colleague works in a separate workspace, a single <code>workspace.reportree_partitions</code> is enough. If several species share one workspace, use one attribute per species, for example <code>workspace.reportree_partitions_campy</code>, so names never mix.</p>
+
+<h2 id="outputs">Outputs</h2>
 <div class="sw"><table>
-<tr><th>Sortie</th><th>Ce que c’est</th></tr>
-<tr><td><code>reportree_metadata_w_partitions</code></td><td><b>Le rapport principal.</b> Une ligne par échantillon : nom du cluster à chaque seuil, code hiérarchique, et tes métadonnées.</td></tr>
-<tr><td><code>reportree_cluster_composition</code></td><td>Pour chaque seuil et chaque cluster, la liste de ses échantillons.</td></tr>
-<tr><td><code>reportree_partitions</code></td><td><b>À conserver.</b> C’est l’input <code>previous_partitions</code> du prochain run.</td></tr>
-<tr><td><code>reportree_partitions_summary</code></td><td>Résumé par cluster : taille, dates, évolution. Absent s’il n’y a aucun cluster de plus d’un échantillon.</td></tr>
-<tr><td><code>reportree_nomenclature_changes</code></td><td>Ce qui a changé depuis le run précédent : conservé, nouveau, fusionné ou scindé. Présent seulement avec <code>previous_partitions</code>.</td></tr>
-<tr><td><code>reportree_nomenclature_code_summary</code></td><td>Liste des codes hiérarchiques existants.</td></tr>
-<tr><td><code>reportree_dendrogram</code></td><td>Arbre du clustering hiérarchique, au format Newick.</td></tr>
-<tr><td><code>allele_clustering_distance_matrix</code>, <code>allele_clustering_tree</code></td><td>Matrice de distances et arbre PulseNet de l’étape 2.</td></tr>
-<tr><td><code>reportree_input_distance_matrix</code>, <code>reportree_input_metadata</code>, <code>reportree_log</code></td><td>Pour déboguer : ce que ReporTree a réellement reçu et son journal.</td></tr>
+<tr><th>Output</th><th>What it is</th></tr>
+<tr><td><code>reportree_metadata_w_partitions</code></td><td><b>The main report.</b> One row per sample: cluster name at each threshold, hierarchical code, and your metadata.</td></tr>
+<tr><td><code>reportree_cluster_composition</code></td><td>For each threshold and cluster, the list of its samples.</td></tr>
+<tr><td><code>reportree_partitions</code></td><td><b>Keep it.</b> It is the <code>previous_partitions</code> input of the next run.</td></tr>
+<tr><td><code>reportree_partitions_summary</code></td><td>Per-cluster summary: size, dates. Missing if no cluster has more than one sample.</td></tr>
+<tr><td><code>reportree_nomenclature_changes</code></td><td>What changed since the previous run: kept, new, merged or split. Only present with <code>previous_partitions</code>.</td></tr>
+<tr><td><code>reportree_nomenclature_code_summary</code></td><td>List of the existing hierarchical codes.</td></tr>
+<tr><td><code>reportree_dendrogram</code></td><td>By-product of ReporTree’s clustering, Newick format. You can ignore it: use <code>allele_clustering_tree</code> for visuals.</td></tr>
+<tr><td><code>allele_clustering_distance_matrix</code>, <code>allele_clustering_tree</code></td><td>The PulseNet distance matrix and tree from step 2.</td></tr>
+<tr><td><code>reportree_input_distance_matrix</code>, <code>reportree_input_metadata</code>, <code>reportree_log</code></td><td>For debugging: what ReporTree actually received, and its log.</td></tr>
 </table></div>
 
-<h2 id="pieges">Les pièges</h2>
-<div class="warn"><b>Lance toujours le workflow sur l’ensemble cumulé des échantillons.</b> Sur un sous-ensemble, les clusters changent, même pour les échantillons présents, parce que les échantillons « ponts » manquent. Dans mon test, <code>cluster_1</code> est devenu <code>singleton_5</code>.</div>
-<div class="warn"><b>Changer les seuils réinitialise les noms.</b> Les colonnes de <code>previous_partitions</code> doivent correspondre aux seuils du run.</div>
-<div class="warn"><b>Un cluster fusionné ou scindé reçoit un nouveau nom.</b> C’est la règle de ReporTree. Le détail est dans <code>reportree_nomenclature_changes</code>.</div>
-<div class="warn"><b>Vérifie les noms au premier run.</b> La première colonne de <code>reportree_input_distance_matrix</code> doit contenir tes <code>tmp_id</code>. Sinon les métadonnées ne se rattachent pas aux échantillons.</div>
-<div class="warn"><b>Ce qui n’est pas encore vérifié :</b> le workflow n’a pas tourné sur Terra, ni avec l’image Docker <code>insapathogenomics/reportree:v2.7.2</code>, ni avec tes vrais JSON. La logique a été testée localement avec des matrices synthétiques.</div>
+<h2 id="questions">Open questions for the BioNumerics users</h2>
+<p>The method is probably an MST, thresholds must stay adjustable, and each colleague analyzes their own bacterium. These points are still to confirm:</p>
+<div class="sw"><table>
+<tr><th>Question</th><th>Why it matters</th><th>Where it goes</th></tr>
+<tr><td>Is a cluster a chain through the MST, or must all pairs be within the threshold?</td><td>Decides the clustering method.</td><td class="m">hc_method</td></tr>
+<tr><td>Which thresholds per species?</td><td>Starting values. A range such as <code>1-30</code> gives one column per threshold, but no hierarchical code.</td><td class="m">thresholds</td></tr>
+<tr><td>Minimum percentage of core loci called to keep a sample?</td><td>Missing loci are not counted as differences, so a poor sample can look closer to others than it is.</td><td>Filter on <code>allele_calling_core_percentage</code> before building the set</td></tr>
+<tr><td>Naming format for reports, and what to do when clusters merge or split?</td><td>ReporTree gives a new name in those cases.</td><td><code>reportree_nomenclature_changes</code></td></tr>
+<tr><td>10 to 20 samples with known BioNumerics clusters, and the threshold used?</td><td>Compare the results before relying on the workflow.</td><td>A test run</td></tr>
+</table></div>
 
-<footer>Fichiers à placer dans le fork PHB : <code>workflows/phylogenetics/wf_clustering_and_report.wdl</code>, <code>workflows/phylogenetics/wf_reportree.wdl</code>, <code>tasks/phylogenetic_inference/task_reportree.wdl</code>.</footer>
+<h2 id="pitfalls">Pitfalls</h2>
+<div class="warn"><b>Always run the workflow on the full, cumulative set of samples.</b> On a subset, clusters change, even for the samples that are present, because the “bridge” samples are missing. In my test, <code>cluster_1</code> became <code>singleton_5</code>.</div>
+<div class="warn"><b>Changing the thresholds resets the names.</b> The columns of <code>previous_partitions</code> must match the thresholds of the run.</div>
+<div class="warn"><b>A merged or split cluster gets a new name.</b> This is ReporTree’s rule. The details are in <code>reportree_nomenclature_changes</code>.</div>
+<div class="warn"><b>Check the sample names on the first run.</b> The first column of <code>reportree_input_distance_matrix</code> should contain your <code>tmp_id</code> values. Otherwise the metadata won’t attach to the samples.</div>
+<div class="warn"><b>Samples with many missing loci look closer than they are.</b> The absolute distance ignores missing loci. Filter on <code>allele_calling_core_percentage</code> before building the set.</div>
+<div class="warn"><b>Not yet verified:</b> the workflow hasn’t run on Terra, with the <code>insapathogenomics/reportree:v2.7.2</code> Docker image, or with your real JSON files. The logic was tested locally with synthetic matrices.</div>
+
+<footer>Files to place in the PHB fork: <code>workflows/phylogenetics/wf_clustering_and_report.wdl</code>, <code>workflows/phylogenetics/wf_reportree.wdl</code>, <code>tasks/phylogenetic_inference/task_reportree.wdl</code>.</footer>
 </main>
 <script>
 (function(){
@@ -155,15 +198,15 @@ var thr=document.getElementById("thr"),mth=document.getElementById("mth"),out=do
 function render(){
 var raw=thr.value.replace(/\s+/g,""),m=mth.value;
 if(!/^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$/.test(raw)){
-out.innerHTML='<div class="err">Format invalide : utilise des entiers séparés par des virgules, par exemple 5,10,20, ou des plages comme 2-10.</div>';return;}
+out.innerHTML='<div class="err">Invalid format: use integers separated by commas, for example 5,10,20, or ranges like 2-10.</div>';return;}
 var t=raw.split(","),hc=t.map(function(x){return m+"-"+x}).join(",");
-var h='<div>Argument transmis à ReporTree : <code>--HC-threshold '+hc+'</code></div>';
-if(raw.indexOf("-")>-1){h+='<div>Les seuils contiennent une plage : le code hiérarchique est ignoré.</div>';}
+var h='<div>Argument passed to ReporTree: <code>--HC-threshold '+hc+'</code></div>';
+if(raw.indexOf("-")>-1){h+='<div>The thresholds contain a range: the hierarchical code is skipped.</div>';}
 else{var u=t.map(Number).filter(function(v,i,a){return a.indexOf(v)===i}).sort(function(a,b){return b-a});
 var lv=u.map(function(x){return m+"-"+x}).join(",");
 var ex=u.map(function(_,i){return "C"+(u.length-i)}).join("-");
-h+='<div>Niveaux du code : <code>--nomenclature-code-levels '+lv+'</code></div>';
-h+='<div>Forme du code : <code>'+ex+'</code>, lu du seuil '+u[0]+' au seuil '+u[u.length-1]+'.</div>';}
+h+='<div>Code levels: <code>--nomenclature-code-levels '+lv+'</code></div>';
+h+='<div>Code shape: <code>'+ex+'</code>, read from threshold '+u[0]+' to threshold '+u[u.length-1]+'.</div>';}
 out.innerHTML=h;}
 thr.addEventListener("input",render);mth.addEventListener("change",render);render();
 })();
