@@ -12,14 +12,15 @@ workflow clustering_and_report {
     # TheiaProk allele calling results,
     Array[File] allele_jsons  # One per sample (e.g. this.tmps.allele_calling_core_json)
     String set_name           # Used as prefix of the output files
-    String thresholds         # ReporTree thresholds (allele differences, inclusive): "5,10,20" or with ranges "2-10,20"
+    String thresholds         # ReporTree thresholds (allele differences, inclusive): "10" or "5,10,20" (one column of clusters per threshold) or with ranges "2-10,20"
+    Array[String]? allele_calling_results  # e.g. this.tmps.allele_calling_result: only the samples with PASS are clustered (all samples if empty)
     
     # Allele clustering (PulseNet 2.0 trees)
     String tree_building_algorithm = "minimum_spanning"     
     String distance_algorithm = "absolute_allele_differences"
     
     # ReporTree
-    String hc_method = "single"
+    String hc_method = "complete"   # single, complete, average, weighted, centroid, median or ward
     File? previous_partitions
     Boolean nomenclature_code = true
     File? metadata_tsv
@@ -28,9 +29,19 @@ workflow clustering_and_report {
     String? columns_summary_report
   }
 
+  # keep only the samples whose allele calling result is PASS
+  if (defined(allele_calling_results)) {
+    scatter (sample_json in zip(allele_jsons, select_first([allele_calling_results]))) {
+      if (sample_json.right == "PASS") {
+        File passing_json = sample_json.left
+      }
+    }
+  }
+  Array[File] jsons_to_cluster = if defined(allele_calling_results) then select_all(select_first([passing_json])) else allele_jsons
+
   call allele_clustering_wf.allele_clustering as allele_clustering_workflow {
     input:
-      allele_jsons = allele_jsons,
+      allele_jsons = jsons_to_cluster,
       tree_building_algorithm = tree_building_algorithm,
       distance_algorithm = distance_algorithm,
       tree_name = set_name
@@ -56,6 +67,9 @@ workflow clustering_and_report {
     String clustering_and_report_wf_version = "1.0.0"
     String clustering_and_report_wf_analysis_date = version_capture.date
     
+    Int allele_calling_samples_submitted = length(allele_jsons)
+    Int allele_calling_samples_clustered = length(jsons_to_cluster)
+
     # allele clustering
     File concatenated_allele_jsons = allele_clustering_workflow.concatenated_allele_jsons
     File allele_clustering_distance_matrix = allele_clustering_workflow.allele_clustering_distance_matrix

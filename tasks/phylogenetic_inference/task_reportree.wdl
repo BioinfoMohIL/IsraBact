@@ -13,8 +13,9 @@ task reportree {
     # Comma-separated allele-difference thresholds, integers or ranges: "5,10,20" or "2-10,20".
     # Thresholds are inclusive (5 = samples with <= 5 differences are in the same cluster).
     String thresholds
-    # Hierarchical clustering method: single, complete, average, weighted, centroid, median or ward
-    String hc_method = "single"
+    # Hierarchical clustering method: single, complete, average, weighted, centroid, median or ward.
+    # complete = every pair of samples in a cluster is within the threshold
+    String hc_method = "complete"
     # *_partitions.tsv of a previous ReporTree run (same hc_method and thresholds). Used to keep cluster names stable.
     # An empty or missing file is ignored (first run).
     File? previous_partitions
@@ -233,6 +234,46 @@ task reportree {
     for F in ~{out_prefix}_nomenclature_code_*_summary.tsv; do
       cp "${F}" ~{out_prefix}_nomenclature_code_summary.tsv
     done
+
+    # add one <threshold>_status column per partition to the per-sample report:
+    # unchanged / increase / merged / split / new (combinations such as split+merged are possible)
+    cat << 'PYEOF' > add_cluster_status.py
+    import os
+    import re
+    import sys
+
+    import pandas as pd
+
+
+    def label(change):
+        c = change.strip()
+        if c == "new":
+            return "new"
+        if c == "kept (none)":
+            return "unchanged"
+        inner = c[c.find("(") + 1:c.rfind(")")] if "(" in c else ""
+        names = {"split": "split", "merge": "merged", "increase": "increase"}
+        parts = [names[t] for t in inner.split("_") if t in names]
+        return "+".join(parts) if parts else c
+
+
+    prefix = sys.argv[1]
+    meta_path = prefix + "_metadata_w_partitions.tsv"
+    changes_path = prefix + "_nomenclature_changes.tsv"
+    meta = pd.read_csv(meta_path, sep="\t", dtype=str, keep_default_na=False)
+    partition_columns = [c for c in meta.columns if re.match(r"^[a-z]+-[0-9]+x[0-9.]+$", c)]
+    lookup = {}
+    if os.path.exists(changes_path):
+        changes = pd.read_csv(changes_path, sep="\t", dtype=str, keep_default_na=False)
+        new_name_column = changes.columns[4]
+        for _, row in changes.iterrows():
+            lookup[(row["partition"], row[new_name_column])] = label(row["nomenclature_change"])
+    default = "" if lookup else "new"
+    for column in partition_columns:
+        meta[column + "_status"] = [lookup.get((column, name), default) for name in meta[column]]
+    meta.to_csv(meta_path, sep="\t", index=False)
+    PYEOF
+    python3 add_cluster_status.py ~{out_prefix}
   >>>
   output {
     String reportree_version = read_string("REPORTREE_VERSION")

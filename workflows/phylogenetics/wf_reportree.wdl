@@ -11,7 +11,7 @@ workflow reportree {
     File distance_matrix
     String set_name
     String thresholds
-    String hc_method = "single"
+    String hc_method = "complete"
     File? previous_partitions
     Boolean nomenclature_code = true
     File? metadata_tsv
