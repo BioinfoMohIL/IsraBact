@@ -162,6 +162,6 @@ workflows:
     subclass: WDL
     primaryDescriptorPath: /workflows/utilities/data_import/wf_data_table_builder_bs.wdl
 
-  - name: Cluster_And_Report_MOH
+  - name: ReporTree_MOH
     subclass: WDL
-    primaryDescriptorPath: /workflows/phylogenetics/wf_clustering_and_report.wdl
+    primaryDescriptorPath: /workflows/phylogenetics/wf_reportree.wdl
