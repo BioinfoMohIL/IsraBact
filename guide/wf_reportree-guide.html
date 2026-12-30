@@ -208,9 +208,41 @@ footer{margin-top:48px;color:var(--muted);font-size:14px;border-top:1px solid va
 <ol class="s">
 <li><b>First run:</b> leave <code>previous_partitions</code> empty and choose a <code>cluster_prefix</code>, or none.</li>
 <li><b>Next runs:</b> give the <code>reportree_partitions</code> of the previous run as <code>previous_partitions</code>, with the same prefix. Names are kept, and new clusters get the next numbers. To go on automatically, send <code>reportree_partitions</code> to <code>workspace.reportree_partitions</code> and read it back in <code>previous_partitions</code>.</li>
-<li><b>Own names (optional):</b> edit <code>reportree_partitions</code> before giving it back, column by column, since each threshold column has its own numbering. Keep the header row, the first column and the tab-separated format. Your names are kept as they are.</li>
+<li><b>Own names (optional):</b> see “Customize the names, step by step” just below.</li>
 </ol>
 <div class="warn"><b>Keep the same <code>cluster_prefix</code> every time.</b> Names made of the prefix and a number are recognised so that the numbering goes on. If the prefix changes, the old names are treated as custom names and the two kinds mix. In Excel, save as tab-separated text. Avoid own names that look like prefix + number.</div>
+
+<h3 id="custom">Customize the names, step by step</h3>
+<p>Use this when you want your own names instead of numbers, for example <code>Camp-ALPHA</code>. Do it after a run, then give the edited file to the next run.</p>
+<ol class="s">
+<li><b>Download <code>reportree_partitions</code></b> from the run, or take <code>&lt;set_name&gt;_partitions.tsv</code> from <code>reportree_reports_zip</code>.</li>
+<li><b>Open it</b> in a text editor, or in Excel.</li>
+<li><b>Rename the clusters, column by column.</b> Each threshold column has its own numbering, so <code>CAMPY-1</code> in the 10 column is not the <code>CAMPY-1</code> of the 5 column. In one column, give the same new name to every row that shares an old name, and never the same name to two different clusters.</li>
+<li><b>Leave the singletons</b> (<code>singleton_N</code>) as they are. Keep the header row and the first column (<code>sequence</code>) unchanged, and don’t remove samples.</li>
+<li><b>Save</b> as tab-separated text (TSV).</li>
+<li><b>Give it to the next run:</b> upload the file to your workspace and give its path in <code>previous_partitions</code>, or save it as <code>workspace.reportree_partitions</code> and use that.</li>
+<li><b>Check the result:</b> in the new <code>reportree_metadata_w_partitions</code>, the samples keep their clusters under your names, and the <code>_status</code> columns tell what changed.</li>
+</ol>
+<div class="cols">
+<div class="card"><h3>Before (the file from the run)</h3>
+<div class="sw"><table>
+<tr><th>sequence</th><th>complete-10x1.0</th><th>complete-5x1.0</th></tr>
+<tr><td class="m">A1</td><td class="m">CAMPY-1</td><td class="m">CAMPY-1</td></tr>
+<tr><td class="m">A3</td><td class="m">CAMPY-1</td><td class="m">CAMPY-2</td></tr>
+<tr><td class="m">B1</td><td class="m">CAMPY-3</td><td class="m">CAMPY-4</td></tr>
+<tr><td class="m">C1</td><td class="m">singleton_1</td><td class="m">singleton_1</td></tr>
+</table></div></div>
+<div class="card"><h3>After (your edit)</h3>
+<div class="sw"><table>
+<tr><th>sequence</th><th>complete-10x1.0</th><th>complete-5x1.0</th></tr>
+<tr><td class="m">A1</td><td class="m">Camp-ALPHA</td><td class="m">Camp-ALPHA-1</td></tr>
+<tr><td class="m">A3</td><td class="m">Camp-ALPHA</td><td class="m">Camp-ALPHA-2</td></tr>
+<tr><td class="m">B1</td><td class="m">Camp-BRAVO</td><td class="m">Camp-BRAVO-1</td></tr>
+<tr><td class="m">C1</td><td class="m">singleton_1</td><td class="m">singleton_1</td></tr>
+</table></div></div>
+</div>
+<p><b>What happens next.</b> Your names are kept. A cluster that only gains samples keeps its name. A cluster that splits gives <code>Camp-ALPHA.1</code>, <code>Camp-ALPHA.2</code>. Clusters that merge get a new numbered name. New clusters get ReporTree numbers (with your <code>cluster_prefix</code>, if any), and your own names don’t count in that numbering.</p>
+<div class="warn"><b>With your own text names, the code gets long.</b> The code joins the names of each threshold, so it looks like <code>Camp-ALPHA-Camp-ALPHA-1</code>. If you don’t want it, set <code>nomenclature_code</code> to <code>false</code>. With numbers, with or without a prefix, the code stays short.</div>
 
 <h2 id="code">The code column</h2>
 <p>The code joins the cluster numbers of each threshold, from the largest threshold to the smallest. With thresholds <code>10,5</code>, a sample in cluster 1 at 10 and cluster 2 at 5 gets <code>1-2</code>. A <code>0</code> means the sample is alone at that threshold, for example <code>1-0</code>. The code has no letters and no prefix.</p>
