@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>wf_reportree: name and report clusters on Terra</title>
+<meta name="claude:search" content="Short English guide to the wf_reportree WDL workflow on Terra: which inputs to fill, which outputs you get, the final newick tree and cluster table to load in GrapeTree, and how to customize cluster names. Genomics-style technical page, dark or light theme.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f1f8f8;--surface:#fff;--ink:#0b2330;--muted:#48626d;--line:#c9dde0;--teal:#08766f;--soft:#dcf2ef;--warn:#8a5200;--warnbg:#fff2d9;--bad:#a32d2d;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#08161f;--surface:#0d2330;--ink:#e4f2f3;--muted:#8fb0b8;--line:#1c3a49;--teal:#2dd4bf;--soft:#0f3a3f;--warn:#f2b84b;--warnbg:#2a2210;--bad:#ff8a8a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#08161f;--surface:#0d2330;--ink:#e4f2f3;--muted:#8fb0b8;--line:#1c3a49;--teal:#2dd4bf;--soft:#0f3a3f;--warn:#f2b84b;--warnbg:#2a2210;--bad:#ff8a8a;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 "Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:960px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 12px;letter-spacing:-.02em}
+h2{font-size:23px;margin:48px 0 8px}
+h3{font-size:17px;margin:24px 0 8px}
+p{margin:8px 0;max-width:74ch}
+.lead{font-size:18px;color:var(--muted);max-width:62ch}
+code,.m{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.88em}
+code{background:var(--soft);padding:1px 6px;border-radius:4px}
+a{color:var(--teal)}
+nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin:18px 0 0;font-size:15px}
+nav a{text-decoration:none;border-bottom:1px solid var(--line)}
+.flow{display:grid;grid-template-columns:repeat(3,1fr);margin:26px 0 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.step{padding:16px;border-right:1px solid var(--line);position:relative}
+.step:last-child{border-right:0}
+.step b{display:block;margin-bottom:4px}
+.step span{display:block;font-size:14px;color:var(--muted)}
+.step .m{margin-top:8px;color:var(--teal);font-size:12.5px}
+.step:not(:last-child)::after{content:"";position:absolute;right:-7px;top:50%;width:12px;height:12px;background:var(--surface);border-top:2px solid var(--teal);border-right:2px solid var(--teal);transform:translateY(-50%) rotate(45deg);z-index:1}
+.final{margin-top:28px;border:2px solid var(--teal);border-radius:12px;padding:20px 22px;background:var(--surface)}
+.final h2{margin:0 0 6px}
+.files{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.file{background:var(--soft);border-radius:8px;padding:12px 14px}
+.file b{display:block;font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--teal)}
+.file span{font-size:14px;color:var(--muted)}
+.sw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:12px 0}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:9px 14px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+th{background:var(--soft);font-size:14px}
+td:first-child{white-space:nowrap}
+.req{color:var(--bad);font-weight:700}
+.opt{color:var(--muted)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card h3{margin:0 0 6px}
+.card .sw{margin:8px 0}
+.card table{min-width:0;font-size:13px}
+.warn{background:var(--warnbg);border-left:4px solid var(--warn);padding:12px 16px;border-radius:0 8px 8px 0;margin:12px 0;max-width:80ch}
+.warn b{color:var(--warn)}
+ol.s{padding-left:22px}ol.s li{margin:8px 0;max-width:76ch}
+footer{margin-top:48px;color:var(--muted);font-size:14px;border-top:1px solid var(--line);padding-top:16px}
+.rd{position:absolute;opacity:0;pointer-events:none}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.opts label{display:block;border:2px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;background:var(--bg)}
+.opts label b{display:block}
+.opts label span{font-size:14px;color:var(--muted)}
+#tA:checked ~ .opts label[for="tA"],#tB:checked ~ .opts label[for="tB"]{border-color:var(--teal);background:var(--soft)}
+#tA:focus-visible ~ .opts label[for="tA"],#tB:focus-visible ~ .opts label[for="tB"]{outline:2px solid var(--teal);outline-offset:2px}
+.pan{display:none}
+#tA:checked ~ .pans .pA,#tB:checked ~ .pans .pB{display:block}
+@media (max-width:760px){.flow,.files,.cols,.opts{grid-template-columns:1fr}.step{border-right:0;border-bottom:1px solid var(--line)}.step:last-child{border-bottom:0}.step:not(:last-child)::after{right:auto;left:24px;top:auto;bottom:-7px;transform:rotate(135deg)}}
+</style>
+</head>
+<body>
+<main>
+<h1>wf_reportree: name and report your clusters</h1>
+<p class="lead">You give the workflow the distance matrix of your samples and your thresholds. It gives you named clusters, a status per cluster, and a tree ready for GrapeTree.</p>
+<nav><a href="#final">Final files</a><a href="#step1">Step 1</a><a href="#inputs">Step 2 inputs</a><a href="#outputs">Step 2 outputs</a><a href="#names">Cluster names</a><a href="#code">Code</a><a href="#pitfalls">Pitfalls</a></nav>
+
+<div class="flow">
+<div class="step"><b>1. Allele_Clustering_PHB</b><span>Theiagen workflow, run on its own.</span><span class="m">allele_clustering_distance_matrix</span></div>
+<div class="step"><b>2. wf_reportree</b><span>This workflow: clusters, names, status, tree.</span><span class="m">clusters .tsv + dendrogram .nwk</span></div>
+<div class="step"><b>3. GrapeTree</b><span>Load the two final files of your option.</span><span class="m">colour by cluster</span></div>
+</div>
+
+<div class="final" id="final">
+<h2>Choose your tree, then take the two final files</h2>
+<p>Both options use the same inputs and give the same clusters. They differ by the tree you view.</p>
+<input class="rd" type="radio" name="tree" id="tA" checked>
+<input class="rd" type="radio" name="tree" id="tB">
+<div class="opts">
+<label for="tA"><b>A. Dendrogram</b><span>What wf_reportree gives. Nothing to do upstream.</span></label>
+<label for="tB"><b>B. MST</b><span>Needs one step upstream, in Allele_Clustering_PHB.</span></label>
+</div>
+<div class="pans">
+<div class="pan pA">
+<p>Hierarchical clustering on the distance matrix. A cluster at threshold X is the tree cut at X, so the samples of a cluster are always grouped on the tree.</p>
+<div class="files">
+<div class="file"><b>reportree_tree_nwk</b><span>From <code>wf_reportree</code>: <code>&lt;set_name&gt;_tree.nwk</code>.</span></div>
+<div class="file"><b>reportree_metadata_w_partitions</b><span>From <code>wf_reportree</code>: one row per sample, with its clusters.</span></div>
+</div>
+<p>Upstream: run Allele_Clustering_PHB with any tree setting and use its <code>allele_clustering_distance_matrix</code>.</p>
+<p>Viewers: <a href="https://auspice.us">auspice.us</a> is the one ReporTree’s documentation suggests for its dendrogram. GrapeTree can also display an existing Newick tree, according to its own documentation.</p>
+</div>
+<div class="pan pB">
+<p>A minimum spanning tree, as in BioNumerics, from PulseNet’s <code>minimum_spanning</code> algorithm.</p>
+<div class="files">
+<div class="file"><b>allele_clustering_tree</b><span>From <b>Allele_Clustering_PHB</b>, not from wf_reportree.</span></div>
+<div class="file"><b>reportree_metadata_w_partitions</b><span>From <code>wf_reportree</code>: one row per sample, with its clusters.</span></div>
+</div>
+<p><b>Step upstream</b> (<a href="#step1">step 1</a>): run Allele_Clustering_PHB with <code>tree_building_algorithm = minimum_spanning</code>, then use its <code>allele_clustering_distance_matrix</code> as the input of <code>wf_reportree</code>.</p>
+<p>Viewers: GrapeTree or SPREAD, the ones ReporTree’s documentation suggests for an MST.</p>
+<div class="warn"><b>The clusters don’t come from this MST.</b> They come from hierarchical clustering (complete linkage), so a cluster can look scattered on the MST. ReporTree’s own GrapeTree mode, where the clusters are cut from the MST, isn’t available here: it needs the allele-profile matrix, and the TheiaProk JSON would first have to be converted. That conversion isn’t done.</div>
+</div>
+</div>
+<p><b>Loading in GrapeTree:</b> press <b>Load Files</b>, choose the tree, then load the table as metadata. GrapeTree expects the identifier column to be called <code>ID</code>, so rename the <code>sample</code> column to <code>ID</code> first (for Microreact, <code>id</code>). Then set <b>Colour by</b> to the column of your threshold, for example <code>complete-10x1.0</code>: the samples of a cluster get the same colour. The names in the first column are exactly the names of the tree leaves. I haven’t tested the upload with real files.</p>
+</div>
+
+<h2 id="step1">Step 1: Allele_Clustering_PHB (Theiagen)</h2>
+<p>A Theiagen workflow, run on its own before <code>wf_reportree</code>. It takes the allele calling results of TheiaProk and gives the distance between every pair of samples (the number of alleles that differ), plus a tree. Run it on a set that holds all the samples of the species so far, and wait for it to finish before step 2.</p>
+<div class="warn"><b>Create a set first.</b> Step 1 works on several samples, so it runs on a set. In the Data tab, select the samples of your table (the PASS ones) and save the selection as a set, with a name of your choice. Then launch the workflow on that set. Its root entity type is <code>&lt;db_name&gt;_set</code>, where <code>&lt;db_name&gt;</code> is the name of your data table (for example <code>tmp</code>). The samples of the set are read in the inputs with <code>this.&lt;db_name&gt;s</code>, so the first input is <code>this.&lt;db_name&gt;s.allele_calling_core_json</code>.</div>
+<div class="sw"><table>
+<tr><th>Input</th><th>What to put</th></tr>
+<tr><td><code>allele_jsons</code> <span class="req">required</span></td><td>The allele calling files of TheiaProk, one per sample: <code>this.&lt;db_name&gt;s.allele_calling_core_json</code>, where <code>&lt;db_name&gt;</code> is the name of your data table (<code>.json.gz</code> files).</td></tr>
+<tr><td><code>tree_name</code> <span class="req">required</span></td><td>A short name for the analysis, for example <code>"campy_2026"</code>. It names the output files. Use the same name as <code>set_name</code> in step 2.</td></tr>
+<tr><td><code>distance_algorithm</code> <span class="req">required</span></td><td><code>"absolute_allele_differences"</code>: the number of loci where two samples differ, ignoring the loci missing in either sample. Keep it. <code>"normalized_allele_differences"</code> is a relative distance, so integer thresholds like 10 would not mean the same.</td></tr>
+<tr><td><code>tree_building_algorithm</code> <span class="req">required</span></td><td><b>Option A (dendrogram):</b> any value works, for example <code>"complete_linkage"</code>, the same method as the clusters, because step 2 builds its own tree. The clusters are decided in step 2 (complete linkage by default), not by this value. <b>Option B (MST):</b> <code>"minimum_spanning"</code>. The tool accepts: upgma, single_linkage, complete_linkage, neighbor_joining, minimum_spanning.</td></tr>
+</table></div>
+<p>The other inputs are optional and can stay as they are: <code>cpu</code> 2, <code>memory</code> 4 GB, <code>disk_size</code> 100 GB, and the Docker image.</p>
+<div class="sw"><table>
+<tr><th>Output</th><th>What it is</th></tr>
+<tr><td><code>allele_clustering_distance_matrix</code></td><td><b>The input of step 2.</b> Send it to the set, as <code>this.allele_clustering_distance_matrix</code>, so that step 2 can read it.</td></tr>
+<tr><td><code>allele_clustering_tree</code></td><td>The tree of step 1. With <code>minimum_spanning</code> it is the MST of option B.</td></tr>
+<tr><td><code>concatenated_allele_jsons</code></td><td>All the allele profiles in one file. Useful to debug.</td></tr>
+<tr><td><code>allele_clustering_wf_version</code></td><td>The version of the workflow.</td></tr>
+</table></div>
+<div class="warn"><b>Run stops with <code>FileNotFoundError … concatenated_profiles.ndjson</code>?</b> The <code>allele_jsons</code> input was empty. Check that the set contains samples, that you launched the run on the set and not on single samples, and that the input is exactly <code>this.&lt;db_name&gt;s.allele_calling_core_json</code>. In the run’s Inputs, <code>allele_jsons</code> must list the files, not <code>[]</code>.</div>
+<div class="warn"><b>Step 1 does not filter on PASS.</b> Every sample of the set enters the matrix. Step 2 removes the samples that are not PASS if you fill <code>samplenames</code> and <code>allele_calling_results</code>. You can also build the set from PASS samples only.</div>
+<div class="warn"><b>Name of the complete-linkage tree option.</b> Theiagen’s documentation lists <code>absolute_linkage</code>, but the tool’s own help accepts <code>complete_linkage</code>. Use <code>complete_linkage</code> if you ever need it. I haven’t checked in the Docker image that the matrix does not depend on <code>tree_building_algorithm</code>; it is computed from the allele profiles.</div>
+
+<h2 id="inputs">Step 2: wf_reportree inputs</h2>
+<p>The same for options A and B. Step 2 also runs on a set, so the samples are read the same way as in step 1.</p>
+<div class="sw"><table>
+<tr><th>Input</th><th>What to put</th></tr>
+<tr><td><code>distance_matrix</code> <span class="req">required</span></td><td>The <code>allele_clustering_distance_matrix</code> output of step 1, for example <code>this.allele_clustering_distance_matrix</code> if you saved it on the set.</td></tr>
+<tr><td><code>set_name</code> <span class="req">required</span></td><td>A short name for the analysis, for example <code>campy_2026</code>. It is the prefix of all output files.</td></tr>
+<tr><td><code>thresholds</code> <span class="req">required</span></td><td>Allele differences, usually <code>10</code>. Several values at once, for example <code>5,10,20</code>, give one column of clusters per value.</td></tr>
+<tr><td><code>cluster_prefix</code></td><td>Optional text put before the cluster number, for example <code>CAMPY-</code> gives <code>CAMPY-12</code>. Empty gives <code>12</code>. Letters, digits, <code>.</code>, <code>_</code> and <code>-</code> only. Keep the same prefix in every run.</td></tr>
+<tr><td><code>samplenames</code> + <code>allele_calling_results</code></td><td>Only the samples with <code>PASS</code> are clustered. Give <code>this.&lt;db_name&gt;s.&lt;db_name&gt;_id</code> and <code>this.&lt;db_name&gt;s.allele_calling_result</code>, in the same order. Leave both empty to use all samples.</td></tr>
+<tr><td><code>previous_partitions</code></td><td>The cluster names of the previous run, or your own names. See “Cluster names”. Empty for the first run.</td></tr>
+<tr><td><code>metadata_tsv</code></td><td>Your sample table as a TSV (first column = sample name). Its columns are copied into the final table. A <code>collection_date</code> or <code>date</code> column adds dates per cluster.</td></tr>
+<tr><td><code>hc_method</code></td><td>Default <code>complete</code>. You can use single, average, weighted, centroid, median or ward.</td></tr>
+<tr><td><code>nomenclature_code</code></td><td>Default <code>true</code>: adds a code per sample (see “Code”).</td></tr>
+<tr><td><code>collection_dates</code>, <code>columns_summary_report</code></td><td>Rarely needed. Dates in the same order as <code>samplenames</code>, and extra columns to summarize per cluster.</td></tr>
+</table></div>
+
+<h2 id="outputs">Step 2: wf_reportree outputs</h2>
+<div class="sw"><table>
+<tr><th>Output</th><th>What it is</th></tr>
+<tr><td><code>reportree_reports_zip</code></td><td><b>Everything in one zip</b>: all the files of the run (tree, tables, run record, log), to send or archive in one go.</td></tr>
+<tr><td><code>reportree_tree_nwk</code></td><td><b>Final tree</b> for GrapeTree.</td></tr>
+<tr><td><code>reportree_metadata_w_partitions</code></td><td><b>Final table</b> for GrapeTree and for reports: your metadata, the cluster of each sample at each threshold, a <code>_status</code> column per threshold, and the code.</td></tr>
+<tr><td><code>reportree_partitions</code></td><td><b>The names file.</b> Keep it: it is the <code>previous_partitions</code> of the next run, and the file you edit to rename clusters.</td></tr>
+<tr><td><code>reportree_cluster_composition</code></td><td>One row per cluster, with its size and its samples.</td></tr>
+<tr><td><code>reportree_nomenclature_changes</code></td><td>Details of what changed since the previous run. Only with <code>previous_partitions</code>.</td></tr>
+<tr><td><code>reportree_partitions_summary</code>, <code>reportree_nomenclature_code_summary</code></td><td>Extra summaries, per cluster and per code.</td></tr>
+<tr><td><code>reportree_sample_count</code>, <code>reportree_samples_excluded</code></td><td>How many samples were clustered, and how many were excluded for not being PASS.</td></tr>
+<tr><td><code>reportree_run_info</code>, <code>reportree_run_summary</code></td><td><b>The record of the run</b>: inputs, method, thresholds, prefix, versions. See “Documenting each run”.</td></tr>
+<tr><td><code>reportree_input_distance_matrix</code>, <code>reportree_input_metadata</code>, <code>reportree_log</code></td><td>For debugging: what ReporTree really received, and its log.</td></tr>
+</table></div>
+<h3>The status columns</h3>
+<p>Each <code>&lt;threshold&gt;_status</code> column compares a sample’s cluster with the previous run: <code>unchanged</code>, <code>increase</code> (the cluster gained samples), <code>merged</code>, <code>split</code> or <code>new</code>. They can combine, for example <code>split+merged</code>. In the first run everything is <code>new</code>.</p>
+
+<h3>Reading a column name</h3>
+<p><code>complete-5x1.0</code> is the clusters by <b>complete linkage at a threshold of 5 alleles</b>: every pair of samples in a cluster differs by at most 5 alleles. The <code>x1.0</code> is ReporTree’s distance unit, by which the threshold is multiplied. It stays at 1.0 here. With several thresholds, the <b>largest threshold is on the left</b>, and each column is followed by its <code>_status</code>.</p>
+<h3 id="runinfo">Documenting each run</h3>
+<p>Every run writes its own record, so you can understand later how the results were obtained:</p>
+<ul>
+<li><code>reportree_run_info</code>: a two-column table (parameter, value).</li>
+<li><code>reportree_run_summary</code>: the same on one line. Map it to <code>this.reportree_run_summary</code> in the outputs tab and it is saved in the set table, next to the results of that run.</li>
+</ul>
+<p>It records the workflow, <code>set_name</code>, the distance matrix and the previous names file used, the clustering method, the thresholds, the prefix, the PASS filter, the ReporTree version and Docker image, the date, the number of samples clustered and excluded, and the columns produced.</p>
+
+<h2 id="names">Cluster names: the two tables, and how to customize them</h2>
+<div class="cols">
+<div class="card"><h3>reportree_partitions</h3>
+<p>The names file. Only the cluster names, nothing else.</p>
+<div class="sw"><table>
+<tr><th>sequence</th><th>complete-10x1.0</th><th>complete-5x1.0</th></tr>
+<tr><td class="m">A1</td><td class="m">CAMPY-1</td><td class="m">CAMPY-1</td></tr>
+<tr><td class="m">A3</td><td class="m">CAMPY-1</td><td class="m">CAMPY-2</td></tr>
+<tr><td class="m">B1</td><td class="m">CAMPY-3</td><td class="m">CAMPY-4</td></tr>
+<tr><td class="m">C1</td><td class="m">singleton_1</td><td class="m">singleton_1</td></tr>
+</table></div>
+<p>Keep it: it is the <code>previous_partitions</code> of the next run.</p></div>
+<div class="card"><h3>reportree_metadata_w_partitions</h3>
+<p>The report. Your metadata, the clusters, the status and the code.</p>
+<div class="sw"><table>
+<tr><th>sample</th><th>code</th><th>complete-10x1.0</th><th>…_status</th><th>complete-5x1.0</th></tr>
+<tr><td class="m">A1</td><td class="m">1-1</td><td class="m">CAMPY-1</td><td class="m">increase</td><td class="m">CAMPY-1</td></tr>
+<tr><td class="m">A3</td><td class="m">1-2</td><td class="m">CAMPY-1</td><td class="m">increase</td><td class="m">CAMPY-2</td></tr>
+<tr><td class="m">B1</td><td class="m">3-4</td><td class="m">CAMPY-3</td><td class="m">unchanged</td><td class="m">CAMPY-4</td></tr>
+<tr><td class="m">C1</td><td class="m">0-0</td><td class="m">singleton_1</td><td class="m">unchanged</td><td class="m">singleton_1</td></tr>
+</table></div>
+<p>For reading and for GrapeTree. Don’t use it as <code>previous_partitions</code>.</p></div>
+</div>
+<p>In short: <b>partitions</b> is the memory of the names, <b>metadata_w_partitions</b> is the report.</p>
+
+<h3>How the names are made</h3>
+<p>ReporTree numbers the clusters of each threshold column (1, 2, 3…). The workflow shows that number with your <code>cluster_prefix</code>: <code>CAMPY-</code> gives <code>CAMPY-1</code>, an empty prefix gives <code>1</code>. A sample that is alone at a threshold is not in a cluster: it is shown as <code>singleton_N</code>.</p>
+<ol class="s">
+<li><b>First run:</b> leave <code>previous_partitions</code> empty and choose a <code>cluster_prefix</code>, or none.</li>
+<li><b>Next runs:</b> give the <code>reportree_partitions</code> of the previous run as <code>previous_partitions</code>, with the same prefix. Names are kept, and new clusters get the next numbers. To go on automatically, send <code>reportree_partitions</code> to <code>workspace.reportree_partitions</code> and read it back in <code>previous_partitions</code>.</li>
+<li><b>Own names (optional):</b> edit <code>reportree_partitions</code> before giving it back, column by column, since each threshold column has its own numbering. Keep the header row, the first column and the tab-separated format. Your names are kept as they are.</li>
+</ol>
+<div class="warn"><b>Keep the same <code>cluster_prefix</code> every time.</b> Names made of the prefix and a number are recognised so that the numbering goes on. If the prefix changes, the old names are treated as custom names and the two kinds mix. In Excel, save as tab-separated text. Avoid own names that look like prefix + number.</div>
+
+<h2 id="code">The code column</h2>
+<p>The code joins the cluster numbers of each threshold, from the largest threshold to the smallest. With thresholds <code>10,5</code>, a sample in cluster 1 at 10 and cluster 2 at 5 gets <code>1-2</code>. A <code>0</code> means the sample is alone at that threshold, for example <code>1-0</code>. The code has no letters and no prefix.</p>
+
+<h2 id="pitfalls">Pitfalls</h2>
+<div class="warn"><b>Always run on the full, cumulative set of samples.</b> On a subset, clusters change even for samples that are present, and names change with them.</div>
+<div class="warn"><b>Changing the thresholds resets the names.</b> The columns of <code>previous_partitions</code> must match the thresholds of the run.</div>
+<div class="warn"><b>Names change when clusters merge or split, not when they grow.</b> A cluster that only gains samples keeps its name. A split gives <code>cluster_1.1</code>, <code>cluster_1.2</code>. A merge gets a new <code>cluster_N</code>. The <code>_status</code> columns tell you which happened.</div>
+<div class="warn"><b>Check the names on the first run.</b> The first column of <code>reportree_input_distance_matrix</code> should be your sample IDs.</div>
+
+<footer>Files: <code>workflows/phylogenetics/wf_reportree.wdl</code> and <code>tasks/phylogenetic_inference/task_reportree.wdl</code>.</footer>
+</main>
+</body>
+</html>
