@@ -222,6 +222,7 @@ task reportree {
 
     # script that renames the clusters (numbers + prefix), orders the columns and adds the status columns
     cat << 'PYEOF' > cluster_names.py
+    import csv
     import os
     import re
     import sys
@@ -264,10 +265,34 @@ task reportree {
         return match.group(1) if match else value
 
 
+    def read_names_table(path):
+        # reads a names file saved by Excel or an editor: UTF-8 (with or without BOM), UTF-16 ("Unicode Text"),
+        # tab, comma or semicolon separated, Windows or Unix line ends, blank trailing lines and columns
+        raw = open(path, "rb").read()
+        if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            text = raw.decode("utf-16")
+        else:
+            try:
+                text = raw.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                text = raw.decode("cp1255", errors="replace")
+        lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        delimiter = max(["\t", ",", ";"], key=lines[0].count)
+        rows = [[c.strip() for c in r] for r in csv.reader(lines, delimiter=delimiter)]
+        rows = [r for r in rows if any(r)]
+        if len(rows) < 2:
+            sys.exit("ERROR: previous_partitions is empty or has no samples")
+        width = max(len(r) for r in rows)
+        rows = [r + [""] * (width - len(r)) for r in rows]
+        keep = [i for i in range(width) if any(r[i] for r in rows)]
+        rows = [[r[i] for i in keep] for r in rows]
+        return pd.DataFrame(rows[1:], columns=rows[0])
+
+
     def to_native(prefix, source, target):
         # shown name -> ReporTree name, so that ReporTree keeps counting after the highest cluster number
         pattern = re.compile("^" + re.escape(prefix) + r"([0-9]+(?:\.[0-9]+)*)$")
-        table = read_table(source)
+        table = read_names_table(source)
 
         def back(value):
             match = pattern.match(value)
@@ -276,6 +301,38 @@ task reportree {
         for column in table.columns[1:]:
             table[column] = table[column].map(back)
         table.to_csv(target, sep="\t", index=False)
+
+
+    def expected_columns(hc_thresholds):
+        columns = []
+        for token in hc_thresholds.split(","):
+            span = re.match(r"^([a-z]+)-([0-9]+)-([0-9]+)$", token)
+            single = re.match(r"^([a-z]+)-([0-9]+)$", token)
+            if span:
+                columns += ["%s-%dx1.0" % (span.group(1), n) for n in range(int(span.group(2)), int(span.group(3)) + 1)]
+            elif single:
+                columns.append("%s-%sx1.0" % (single.group(1), single.group(2)))
+        return columns
+
+
+    def check_previous(native, hc_thresholds, matrix):
+        # fail loudly instead of silently ignoring a names file that does not fit this run
+        table = read_table(native)
+        expected = expected_columns(hc_thresholds)
+        if not [c for c in expected if c in table.columns]:
+            sys.exit("ERROR: previous_partitions has none of the columns of this run. Expected: {}. Found: {}. "
+                     "Check the thresholds and the clustering method, and that it is the reportree_partitions file.".format(
+                         ", ".join(expected), ", ".join(table.columns[1:]) or "none"))
+        missing = [c for c in expected if c not in table.columns]
+        if missing:
+            print("WARNING: no previous names for {}: these columns are named from scratch".format(", ".join(missing)))
+        with open(matrix) as handle:
+            matrix_samples = set(line.split("\t")[0] for line in list(handle)[1:])
+        previous_samples = set(table[table.columns[0]])
+        common = matrix_samples & previous_samples
+        if not common:
+            sys.exit("ERROR: none of the samples of previous_partitions are in this run. Check that it is the file of the same set of samples.")
+        print("Previous names: {} of the {} samples of this run are in previous_partitions".format(len(common), len(matrix_samples)))
 
 
     def sort_by_threshold(table, partition_column):
@@ -351,6 +408,8 @@ task reportree {
         to_native(sys.argv[2], sys.argv[3], sys.argv[4])
     elif mode == "finalize":
         finalize(sys.argv[2], sys.argv[3])
+    elif mode == "check-previous":
+        check_previous(sys.argv[2], sys.argv[3], sys.argv[4])
     else:
         sys.exit("unknown mode: " + mode)
     PYEOF
@@ -366,6 +425,7 @@ task reportree {
     if [[ -n "~{previous_partitions}" && -s "~{previous_partitions}" ]]; then
       # the shown names (prefix + number) are turned back into ReporTree names so that its numbering goes on
       python3 cluster_names.py to-native "~{cluster_prefix}" "~{previous_partitions}" previous_partitions_reportree.tsv
+      python3 cluster_names.py check-previous previous_partitions_reportree.tsv "${HC_THRESHOLDS}" reportree_distance_matrix.tsv
       NOMENCLATURE_ARGS="--nomenclature-file previous_partitions_reportree.tsv"
       echo "Using previous partitions to keep cluster names stable"
     else

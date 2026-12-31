@@ -265,9 +265,9 @@ footer{margin-top:48px;color:var(--muted);font-size:14px;border-top:1px solid va
 <ol class="s">
 <li><b>Download <code>reportree_partitions</code></b> from the run, or take <code>&lt;set_name&gt;_partitions.tsv</code> from <code>reportree_reports_zip</code>.</li>
 <li><b>Open it</b> in a text editor, or in Excel.</li>
-<li><b>Rename the clusters, column by column.</b> Each threshold column has its own numbering, so <code>CAMPY-1</code> in the 10 column is not the <code>CAMPY-1</code> of the 5 column. In one column, give the same new name to every row that shares an old name, and never the same name to two different clusters.</li>
+<li><b>Rename the clusters, column by column.</b> Each threshold column has its own numbering, so <code>CAMPY-1</code> in the 10 column is not the <code>CAMPY-1</code> of the 5 column. In a real file the same number often means different groups in different columns, so never use Replace All on the whole sheet: select one column, then replace inside it. In one column, give the same new name to every row that shares an old name, and never the same name to two different clusters.</li>
 <li><b>Leave the singletons</b> (<code>singleton_N</code>) as they are. Keep the header row and the first column (<code>sequence</code>) unchanged, and don’t remove samples.</li>
-<li><b>Save</b> as tab-separated text (TSV).</li>
+<li><b>Save</b> as <b>Text (Tab delimited)</b> and rename the file to <code>.tsv</code>. “Unicode Text” and CSV are also accepted. Keep the header row.</li>
 <li><b>Give it to the next run:</b> upload the file to your workspace and give its path in <code>previous_partitions</code>, or save it as <code>workspace.reportree_partitions</code> and use that.</li>
 <li><b>Check the result:</b> in the new <code>reportree_metadata_w_partitions</code>, the samples keep their clusters under your names, and the <code>_status</code> columns tell what changed.</li>
 </ol>
@@ -290,6 +290,7 @@ footer{margin-top:48px;color:var(--muted);font-size:14px;border-top:1px solid va
 </table></div></div>
 </div>
 <p><b>What happens next.</b> Your names are kept. A cluster that only gains samples keeps its name. A cluster that splits gives <code>Camp-ALPHA.1</code>, <code>Camp-ALPHA.2</code>. Clusters that merge get a new numbered name. New clusters get ReporTree numbers (with your <code>cluster_prefix</code>, if any), and your own names don’t count in that numbering.</p>
+<div class="warn"><b>The run checks your file.</b> It stops with a clear message if <code>previous_partitions</code> has none of the threshold columns of the run, or none of its samples, for example when the thresholds changed or the file is from another set. If you add a threshold, that column is named from scratch and a warning says so.</div>
 <div class="warn"><b>With your own text names, the code gets long.</b> The code joins the names of each threshold, so it looks like <code>Camp-ALPHA-Camp-ALPHA-1</code>. If you don’t want it, set <code>nomenclature_code</code> to <code>false</code>. With numbers, with or without a prefix, the code stays short.</div>
 
 <h2 id="code">The code column</h2>
