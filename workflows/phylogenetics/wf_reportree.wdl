@@ -55,6 +55,7 @@ workflow reportree {
     File? reportree_nomenclature_code_summary = reportree_task.reportree_nomenclature_code_summary
     File reportree_tree_nwk = reportree_task.reportree_tree_nwk
     File reportree_reports_zip = reportree_task.reportree_reports_zip
+    File reportree_report_xlsx = reportree_task.reportree_report_xlsx
     File reportree_log = reportree_task.reportree_log
     File reportree_run_info = reportree_task.reportree_run_info
     String reportree_run_summary = reportree_task.reportree_run_summary

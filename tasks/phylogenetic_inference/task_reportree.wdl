@@ -434,13 +434,142 @@ task reportree {
     } >> "${RUN_INFO}"
     tr '\t' '=' < "${RUN_INFO}" | paste -sd'|' - > RUN_SUMMARY
 
+    # ---------------------------------------------------------------- Excel workbook (values kept as text, so codes are never turned into dates)
+    cat << 'PYEOF' > make_excel.py
+    import csv
+    import re
+    import sys
+    import zipfile
+    from xml.sax.saxutils import escape
+
+    NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    INTEGER = re.compile(r"^-?(0|[1-9][0-9]{0,14})$")
+    BAD_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+    def column_letter(index):
+        letters = ""
+        index += 1
+        while index:
+            index, remainder = divmod(index - 1, 26)
+            letters = chr(65 + remainder) + letters
+        return letters
+
+
+    def read_rows(path):
+        with open(path, newline="", encoding="utf-8") as handle:
+            return [row for row in csv.reader(handle, delimiter="\t")]
+
+
+    def cell_xml(reference, value, header):
+        value = BAD_XML.sub("", value)
+        if header:
+            style = ' s="1"'
+        else:
+            style = ' s="2"'
+        if not header and INTEGER.match(value):
+            # whole numbers stay numbers (no leading zeros, at most 15 digits)
+            return '<c r="{}"><v>{}</v></c>'.format(reference, value)
+        return '<c r="{}"{} t="inlineStr"><is><t xml:space="preserve">{}</t></is></c>'.format(reference, style, escape(value))
+
+
+    def sheet_xml(rows, has_header):
+        width = max([len(r) for r in rows] + [1])
+        widths = [8] * width
+        for row in rows[:500]:
+            for i, value in enumerate(row):
+                widths[i] = max(widths[i], min(len(value) + 2, 45))
+        parts = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', '<worksheet xmlns="{}">'.format(NS)]
+        if has_header:
+            parts.append('<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>')
+        parts.append("<cols>" + "".join('<col min="{0}" max="{0}" width="{1}" customWidth="1"/>'.format(i + 1, w) for i, w in enumerate(widths)) + "</cols>")
+        parts.append("<sheetData>")
+        for r, row in enumerate(rows, start=1):
+            header = has_header and r == 1
+            cells = "".join(cell_xml(column_letter(i) + str(r), v, header) for i, v in enumerate(row))
+            parts.append('<row r="{}">{}</row>'.format(r, cells))
+        parts.append("</sheetData>")
+        if has_header and len(rows) > 1:
+            parts.append('<autoFilter ref="A1:{}{}"/>'.format(column_letter(width - 1), len(rows)))
+        parts.append("</worksheet>")
+        return "".join(parts)
+
+
+    STYLES = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<styleSheet xmlns="{}">'
+        '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
+        '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFDCF2EF"/><bgColor indexed="64"/></patternFill></fill></fills>'
+        '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+        '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'
+        '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>'
+        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+        "</styleSheet>"
+    ).format(NS)
+
+
+    def write_workbook(target, sheets):
+        names = [name for name, _, _ in sheets]
+        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+            overrides = "".join('<Override PartName="/xl/worksheets/sheet{}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'.format(i + 1) for i in range(len(names)))
+            archive.writestr("[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+                '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+                + overrides + "</Types>")
+            archive.writestr("_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="{}/officeDocument" Target="xl/workbook.xml"/></Relationships>'.format(REL))
+            sheet_tags = "".join('<sheet name="{}" sheetId="{}" r:id="rId{}"/>'.format(escape(n), i + 1, i + 1) for i, n in enumerate(names))
+            archive.writestr("xl/workbook.xml",
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<workbook xmlns="{}" xmlns:r="{}"><sheets>{}</sheets></workbook>'.format(NS, REL, sheet_tags))
+            rels = "".join('<Relationship Id="rId{}" Type="{}/worksheet" Target="worksheets/sheet{}.xml"/>'.format(i + 1, REL, i + 1) for i in range(len(names)))
+            rels += '<Relationship Id="rId{}" Type="{}/styles" Target="styles.xml"/>'.format(len(names) + 1, REL)
+            archive.writestr("xl/_rels/workbook.xml.rels",
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels + "</Relationships>")
+            archive.writestr("xl/styles.xml", STYLES)
+            for i, (name, rows, has_header) in enumerate(sheets):
+                archive.writestr("xl/worksheets/sheet{}.xml".format(i + 1), sheet_xml(rows, has_header))
+
+
+    # usage: make_excel.py output.xlsx sheet_name=file.tsv [sheet_name=file.tsv ...]   (run_info has no header row)
+    target = sys.argv[1]
+    sheets = []
+    for argument in sys.argv[2:]:
+        name, path = argument.split("=", 1)
+        rows = read_rows(path)
+        if rows:
+            sheets.append((name[:31], rows, name != "run_info"))
+    write_workbook(target, sheets)
+    print("Excel workbook written: {} ({} sheets)".format(target, len(sheets)))
+    PYEOF
+    EXCEL_ARGS=("clusters_by_sample=~{out_prefix}_metadata_w_partitions.tsv" "partitions=~{out_prefix}_partitions.tsv" "cluster_composition=~{out_prefix}_clusterComposition.tsv")
+    if [[ -f ~{out_prefix}_partitions_summary.tsv ]]; then
+      EXCEL_ARGS+=("partitions_summary=~{out_prefix}_partitions_summary.tsv")
+    fi
+    if [[ -f ~{out_prefix}_nomenclature_changes.tsv ]]; then
+      EXCEL_ARGS+=("nomenclature_changes=~{out_prefix}_nomenclature_changes.tsv")
+    fi
+    EXCEL_ARGS+=("run_info=~{out_prefix}_run_info.tsv")
+    python3 make_excel.py ~{out_prefix}_reportree_report.xlsx "${EXCEL_ARGS[@]}"
+
     # ---------------------------------------------------------------- one zip with all the reports
     REPORTS_DIR=~{out_prefix}_reportree_reports
     mkdir "${REPORTS_DIR}"
     for F in ~{out_prefix}_tree.nwk ~{out_prefix}_metadata_w_partitions.tsv ~{out_prefix}_partitions.tsv \
              ~{out_prefix}_clusterComposition.tsv ~{out_prefix}_partitions_summary.tsv ~{out_prefix}_nomenclature_changes.tsv \
              ~{out_prefix}_nomenclature_code_summary.tsv ~{out_prefix}_run_info.tsv ~{out_prefix}.log \
-             reportree_distance_matrix.tsv reportree_metadata.tsv; do
+             ~{out_prefix}_reportree_report.xlsx reportree_distance_matrix.tsv reportree_metadata.tsv; do
       if [[ -f "${F}" ]]; then
         cp "${F}" "${REPORTS_DIR}/"
       fi
@@ -467,6 +596,8 @@ task reportree {
     String reportree_run_summary = read_string("RUN_SUMMARY")
     # all the files of the run in one zip, to send or archive
     File reportree_reports_zip = "~{out_prefix}_reportree_reports.zip"
+    # the main tables in one Excel workbook (one sheet each, values kept as text)
+    File reportree_report_xlsx = "~{out_prefix}_reportree_report.xlsx"
     File reportree_input_distance_matrix = "reportree_distance_matrix.tsv"
     File reportree_input_metadata = "reportree_metadata.tsv"
   }
