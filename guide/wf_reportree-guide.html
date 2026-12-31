@@ -202,7 +202,7 @@ footer{margin-top:48px;color:var(--muted);font-size:14px;border-top:1px solid va
 <div class="sw"><table>
 <tr><th>Output</th><th>What it is</th></tr>
 <tr><td><code>reportree_reports_zip</code></td><td><b>Everything in one zip</b>: all the files of the run (tree, tables, run record, log), to send or archive in one go.</td></tr>
-<tr><td><code>reportree_report_xlsx</code></td><td><b>The tables in Excel</b>: one workbook, one sheet per table (clusters by sample, partitions, cluster composition, summary, changes, run record). Values are kept as text, so a code like <code>9-10-10</code> is never turned into a date. Use it to read and share. For GrapeTree and for <code>previous_partitions</code>, keep using the TSV files.</td></tr>
+<tr><td><code>reportree_report_xlsx</code></td><td><b>The tables in Excel</b>: one workbook, one sheet per table (clusters by sample, partitions, cluster composition, summary, changes, code summary, the metadata used, run record). Every table is in it, except the distance matrix, which stays a TSV. Values are kept as text, so a code like <code>9-10-10</code> is never turned into a date. Use it to read and share. For GrapeTree and for <code>previous_partitions</code>, keep using the TSV files.</td></tr>
 <tr><td><code>reportree_tree_nwk</code></td><td><b>Final tree</b> for GrapeTree.</td></tr>
 <tr><td><code>reportree_metadata_w_partitions</code></td><td><b>Final table</b> for GrapeTree and for reports: your metadata, the cluster of each sample at each threshold, a <code>_status</code> column per threshold, and the code.</td></tr>
 <tr><td><code>reportree_partitions</code></td><td><b>The names file.</b> Keep it: it is the <code>previous_partitions</code> of the next run, and the file you edit to rename clusters.</td></tr>

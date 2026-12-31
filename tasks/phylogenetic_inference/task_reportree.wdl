@@ -560,7 +560,10 @@ task reportree {
     if [[ -f ~{out_prefix}_nomenclature_changes.tsv ]]; then
       EXCEL_ARGS+=("nomenclature_changes=~{out_prefix}_nomenclature_changes.tsv")
     fi
-    EXCEL_ARGS+=("run_info=~{out_prefix}_run_info.tsv")
+    if [[ -f ~{out_prefix}_nomenclature_code_summary.tsv ]]; then
+      EXCEL_ARGS+=("code_summary=~{out_prefix}_nomenclature_code_summary.tsv")
+    fi
+    EXCEL_ARGS+=("input_metadata=reportree_metadata.tsv" "run_info=~{out_prefix}_run_info.tsv")
     python3 make_excel.py ~{out_prefix}_reportree_report.xlsx "${EXCEL_ARGS[@]}"
 
     # ---------------------------------------------------------------- one zip with all the reports
@@ -596,7 +599,7 @@ task reportree {
     String reportree_run_summary = read_string("RUN_SUMMARY")
     # all the files of the run in one zip, to send or archive
     File reportree_reports_zip = "~{out_prefix}_reportree_reports.zip"
-    # the main tables in one Excel workbook (one sheet each, values kept as text)
+    # all the tables in one Excel workbook (one sheet each, values kept as text), except the distance matrix
     File reportree_report_xlsx = "~{out_prefix}_reportree_report.xlsx"
     File reportree_input_distance_matrix = "reportree_distance_matrix.tsv"
     File reportree_input_metadata = "reportree_metadata.tsv"
