@@ -94,6 +94,8 @@ task reportree {
             rows = [r for r in csv.reader(handle, delimiter=delimiter) if r]
         if len(rows) < 2:
             sys.exit("ERROR: the distance matrix has fewer than 2 rows")
+        # kSNP4 with phandango_coloring = true adds ":c1" to the column names: remove it
+        rows[0] = [rows[0][0]] + [re.sub(r":c1$", "", c) for c in rows[0][1:]]
         width = len(rows[0])
         header = rows[0][1:]
         first_col = [r[0] for r in rows[1:]]
@@ -152,6 +154,9 @@ task reportree {
     def build_metadata(names, metadata_tsv, samplenames, dates):
         if metadata_tsv:
             meta = pd.read_csv(metadata_tsv, sep="\t", dtype=str, keep_default_na=False)
+            meta.columns = [re.sub(r"\s+", "_", str(c).strip()) for c in meta.columns]
+            if len(set(meta.columns)) != len(meta.columns):
+                sys.exit("ERROR: the metadata table has column names that become identical once spaces are replaced by _")
             meta.rename(columns={meta.columns[0]: "sample"}, inplace=True)
             meta["sample"] = meta["sample"].map(sanitize)
             meta = meta.drop_duplicates(subset="sample", keep="first")

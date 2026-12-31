@@ -65,6 +65,10 @@ footer{margin-top:48px;color:var(--muted);font-size:14px;border-top:1px solid va
 #tA:focus-visible ~ .opts label[for="tA"],#tB:focus-visible ~ .opts label[for="tB"]{outline:2px solid var(--teal);outline-offset:2px}
 .pan{display:none}
 #tA:checked ~ .pans .pA,#tB:checked ~ .pans .pB{display:block}
+.dpan{display:none}
+#dA:checked ~ .opts label[for="dA"],#dS:checked ~ .opts label[for="dS"]{border-color:var(--teal);background:var(--soft)}
+#dA:focus-visible ~ .opts label[for="dA"],#dS:focus-visible ~ .opts label[for="dS"]{outline:2px solid var(--teal);outline-offset:2px}
+#dA:checked ~ .dpans .dA,#dS:checked ~ .dpans .dS{display:block}
 @media (max-width:760px){.flow,.files,.cols,.opts{grid-template-columns:1fr}.step{border-right:0;border-bottom:1px solid var(--line)}.step:last-child{border-bottom:0}.step:not(:last-child)::after{right:auto;left:24px;top:auto;bottom:-7px;transform:rotate(135deg)}}
 </style>
 </head>
@@ -75,7 +79,7 @@ footer{margin-top:48px;color:var(--muted);font-size:14px;border-top:1px solid va
 <nav><a href="#final">Final files</a><a href="#step1">Step 1</a><a href="#inputs">Step 2 inputs</a><a href="#outputs">Step 2 outputs</a><a href="#names">Cluster names</a><a href="#code">Code</a><a href="#pitfalls">Pitfalls</a></nav>
 
 <div class="flow">
-<div class="step"><b>1. Allele_Clustering_PHB</b><span>Theiagen workflow, run on its own.</span><span class="m">allele_clustering_distance_matrix</span></div>
+<div class="step"><b>1. Distance matrix</b><span>Allele_Clustering_PHB (alleles) or kSNP4_PHB (SNPs), run on its own.</span><span class="m">allele or SNP distance matrix</span></div>
 <div class="step"><b>2. wf_reportree</b><span>This workflow: clusters, names, status, tree.</span><span class="m">clusters .tsv + dendrogram .nwk</span></div>
 <div class="step"><b>3. GrapeTree</b><span>Load the two final files of your option.</span><span class="m">colour by cluster</span></div>
 </div>
@@ -87,7 +91,7 @@ footer{margin-top:48px;color:var(--muted);font-size:14px;border-top:1px solid va
 <input class="rd" type="radio" name="tree" id="tB">
 <div class="opts">
 <label for="tA"><b>A. Dendrogram</b><span>What wf_reportree gives. Nothing to do upstream.</span></label>
-<label for="tB"><b>B. MST</b><span>Needs one step upstream, in Allele_Clustering_PHB.</span></label>
+<label for="tB"><b>B. MST</b><span>Needs one step upstream, in Allele_Clustering_PHB. Allele calling only.</span></label>
 </div>
 <div class="pans">
 <div class="pan pA">
@@ -113,7 +117,17 @@ footer{margin-top:48px;color:var(--muted);font-size:14px;border-top:1px solid va
 <p><b>Loading in GrapeTree:</b> press <b>Load Files</b>, choose the tree, then load the table as metadata. GrapeTree expects the identifier column to be called <code>ID</code>, so rename the <code>sample</code> column to <code>ID</code> first (for Microreact, <code>id</code>). Then set <b>Colour by</b> to the column of your threshold, for example <code>complete-10x1.0</code>: the samples of a cluster get the same colour. The names in the first column are exactly the names of the tree leaves. I haven’t tested the upload with real files.</p>
 </div>
 
-<h2 id="step1">Step 1: Allele_Clustering_PHB (Theiagen)</h2>
+<h2 id="step1">Step 1: get the distance matrix</h2>
+<div class="datatype">
+<p>The distance matrix comes from a different workflow depending on your data. Choose yours:</p>
+<input class="rd" type="radio" name="data" id="dA" checked>
+<input class="rd" type="radio" name="data" id="dS">
+<div class="opts">
+<label for="dA"><b>Allele calling</b><span>You ran TheiaProk with allele calling. Step 1 is Allele_Clustering_PHB.</span></label>
+<label for="dS"><b>SNP</b><span>You ran an SNP analysis (kSNP4). Step 1 is kSNP4_PHB.</span></label>
+</div>
+<div class="dpans">
+<div class="dpan dA">
 <p>A Theiagen workflow, run on its own before <code>wf_reportree</code>. It takes the allele calling results of TheiaProk and gives the distance between every pair of samples (the number of alleles that differ), plus a tree. Run it on a set that holds all the samples of the species so far, and wait for it to finish before step 2.</p>
 <div class="warn"><b>Create a set first.</b> Step 1 works on several samples, so it runs on a set. In the Data tab, select the samples of your table (the PASS ones) and save the selection as a set, with a name of your choice. Then launch the workflow on that set. Its root entity type is <code>&lt;db_name&gt;_set</code>, where <code>&lt;db_name&gt;</code> is the name of your data table (for example <code>tmp</code>). The samples of the set are read in the inputs with <code>this.&lt;db_name&gt;s</code>, so the first input is <code>this.&lt;db_name&gt;s.allele_calling_core_json</code>.</div>
 <div class="sw"><table>
@@ -134,16 +148,49 @@ footer{margin-top:48px;color:var(--muted);font-size:14px;border-top:1px solid va
 <div class="warn"><b>Run stops with <code>FileNotFoundError … concatenated_profiles.ndjson</code>?</b> The <code>allele_jsons</code> input was empty. Check that the set contains samples, that you launched the run on the set and not on single samples, and that the input is exactly <code>this.&lt;db_name&gt;s.allele_calling_core_json</code>. In the run’s Inputs, <code>allele_jsons</code> must list the files, not <code>[]</code>.</div>
 <div class="warn"><b>Step 1 does not filter on PASS.</b> Every sample of the set enters the matrix. Step 2 removes the samples that are not PASS if you fill <code>samplenames</code> and <code>allele_calling_results</code>. You can also build the set from PASS samples only.</div>
 <div class="warn"><b>Name of the complete-linkage tree option.</b> Theiagen’s documentation lists <code>absolute_linkage</code>, but the tool’s own help accepts <code>complete_linkage</code>. Use <code>complete_linkage</code> if you ever need it. I haven’t checked in the Docker image that the matrix does not depend on <code>tree_building_algorithm</code>; it is computed from the allele profiles.</div>
+</div>
+<div class="dpan dS">
+<p>You ran an SNP analysis with Theiagen’s <b>kSNP4_PHB</b> workflow. It gives the number of SNPs between every pair of samples. That matrix is the input of step 2, so there is <b>no Allele_Clustering step</b> with SNP data.</p>
+<div class="warn"><b>Create a set first.</b> kSNP4_PHB works on several samples, so it runs on a set: select the samples in the Data tab, save the selection as a set, and launch the workflow on it (root entity type <code>&lt;db_name&gt;_set</code>, samples read with <code>this.&lt;db_name&gt;s</code>).</div>
+<h3>kSNP4_PHB inputs</h3>
+<div class="sw"><table>
+<tr><th>Input</th><th>What to put</th></tr>
+<tr><td><code>assembly_fasta</code> <span class="req">required</span></td><td>The assemblies, one per sample: <code>this.&lt;db_name&gt;s.assembly_fasta</code> (the assembly column of your table).</td></tr>
+<tr><td><code>samplename</code> <span class="req">required</span></td><td>The sample names, in the same order: <code>this.&lt;db_name&gt;s.&lt;db_name&gt;_id</code>.</td></tr>
+<tr><td><code>cluster_name</code> <span class="req">required</span></td><td>A short name for the analysis, for example <code>"campy_snp_2026"</code>. It names the output files.</td></tr>
+<tr><td><code>phandango_coloring</code></td><td>Keep <code>false</code>, the default. With <code>true</code>, kSNP4 adds <code>:c1</code> to the column names of the matrix. Step 2 accepts it, but there is no reason to turn it on.</td></tr>
+</table></div>
+<h3>What you take from kSNP4_PHB</h3>
+<div class="sw"><table>
+<tr><th>Output</th><th>What it is</th></tr>
+<tr><td><code>ksnp4_core_snp_matrix</code></td><td><b>The input of step 2</b>: the SNP matrix of the core genome. Send it to the set, as <code>this.ksnp4_core_snp_matrix</code>.</td></tr>
+<tr><td><code>ksnp4_core_snp_matrix_status</code></td><td>Says if the core matrix was produced. If it says it could not be produced, the core matrix doesn’t exist: look at <code>ksnp4_number_core_snps</code>.</td></tr>
+<tr><td><code>ksnp4_core_tree</code></td><td>The phylogenetic tree of the core genome (a SNP tree, not an MST). You can load it instead of the dendrogram in GrapeTree.</td></tr>
+<tr><td><code>ksnp4_pan_snp_matrix</code></td><td>The same for the pangenome. Don’t use it for the clusters.</td></tr>
+</table></div>
+<h3>What changes in step 2</h3>
+<div class="sw"><table>
+<tr><th>Input of <code>wf_reportree</code></th><th>With SNP data</th></tr>
+<tr><td><code>distance_matrix</code></td><td><code>this.ksnp4_core_snp_matrix</code>.</td></tr>
+<tr><td><code>thresholds</code></td><td>A number of <b>SNPs</b>, not alleles. The columns keep the same look: <code>complete-10x1.0</code> means complete linkage at 10 SNPs. Ask your colleagues which SNP thresholds to use.</td></tr>
+<tr><td><code>samplenames</code> + <code>allele_calling_results</code></td><td>Leave empty: there is no allele calling result, so no PASS filter.</td></tr>
+<tr><td>Everything else</td><td>The same: <code>hc_method</code> <code>complete</code>, <code>cluster_prefix</code>, <code>previous_partitions</code>, <code>metadata_tsv</code>, the names, the status and the zip.</td></tr>
+</table></div>
+<div class="warn"><b>Check the names on the first run.</b> The <code>samplename</code> of kSNP4 must match the sample IDs of your metadata table. kSNP4 removes a <code>_contigs</code> suffix from the names, and step 2 replaces spaces with <code>_</code>. Open <code>reportree_input_distance_matrix</code> and look at the first column.</div>
+<div class="warn"><b>Option B (MST) is for allele calling only.</b> With SNP data, take the dendrogram (<code>reportree_tree_nwk</code>), or the <code>ksnp4_core_tree</code> of kSNP4, together with <code>reportree_metadata_w_partitions</code>. I haven’t tested this on a real kSNP4 output.</div>
+</div>
+</div>
+</div>
 
 <h2 id="inputs">Step 2: wf_reportree inputs</h2>
 <p>The same for options A and B. Step 2 also runs on a set, so the samples are read the same way as in step 1.</p>
 <div class="sw"><table>
 <tr><th>Input</th><th>What to put</th></tr>
-<tr><td><code>distance_matrix</code> <span class="req">required</span></td><td>The <code>allele_clustering_distance_matrix</code> output of step 1, for example <code>this.allele_clustering_distance_matrix</code> if you saved it on the set.</td></tr>
+<tr><td><code>distance_matrix</code> <span class="req">required</span></td><td>The distance matrix of step 1: <code>allele_clustering_distance_matrix</code> (allele calling) or <code>ksnp4_core_snp_matrix</code> (SNP). For example <code>this.allele_clustering_distance_matrix</code> if you saved it on the set.</td></tr>
 <tr><td><code>set_name</code> <span class="req">required</span></td><td>A short name for the analysis, for example <code>campy_2026</code>. It is the prefix of all output files.</td></tr>
-<tr><td><code>thresholds</code> <span class="req">required</span></td><td>Allele differences, usually <code>10</code>. Several values at once, for example <code>5,10,20</code>, give one column of clusters per value.</td></tr>
+<tr><td><code>thresholds</code> <span class="req">required</span></td><td>A number of differing alleles (allele calling) or SNPs (SNP data), usually <code>10</code> for alleles. Several values at once, for example <code>5,10,20</code>, give one column of clusters per value.</td></tr>
 <tr><td><code>cluster_prefix</code></td><td>Optional text put before the cluster number, for example <code>CAMPY-</code> gives <code>CAMPY-12</code>. Empty gives <code>12</code>. Letters, digits, <code>.</code>, <code>_</code> and <code>-</code> only. Keep the same prefix in every run.</td></tr>
-<tr><td><code>samplenames</code> + <code>allele_calling_results</code></td><td>Only the samples with <code>PASS</code> are clustered. Give <code>this.&lt;db_name&gt;s.&lt;db_name&gt;_id</code> and <code>this.&lt;db_name&gt;s.allele_calling_result</code>, in the same order. Leave both empty to use all samples.</td></tr>
+<tr><td><code>samplenames</code> + <code>allele_calling_results</code></td><td>Allele calling only. Only the samples with <code>PASS</code> are clustered. Give <code>this.&lt;db_name&gt;s.&lt;db_name&gt;_id</code> and <code>this.&lt;db_name&gt;s.allele_calling_result</code>, in the same order. Leave both empty to use all samples.</td></tr>
 <tr><td><code>previous_partitions</code></td><td>The cluster names of the previous run, or your own names. See “Cluster names”. Empty for the first run.</td></tr>
 <tr><td><code>metadata_tsv</code></td><td>Your sample table as a TSV (first column = sample name). Its columns are copied into the final table. A <code>collection_date</code> or <code>date</code> column adds dates per cluster.</td></tr>
 <tr><td><code>hc_method</code></td><td>Default <code>complete</code>. You can use single, average, weighted, centroid, median or ward.</td></tr>
